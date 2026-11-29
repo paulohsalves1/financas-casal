@@ -1,4 +1,20 @@
 <!DOCTYPE html>
+<!--
+================================================================================
+NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
+Versão Atual: V3.37 - 29/11/2026 01:55
+REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
+1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
+2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
+3. Atualize a data e a hora para a data/hora corrente do momento da alteração no formato DD/MM/AAAA HH:MM.
+4. Atualize simultaneamente:
+   - Esta nota invisível no topo do arquivo;
+   - A propriedade `appVersion` dentro do objeto `financeApp()` no <script>;
+   - Todos os locais visíveis da interface (Tela Inicial / Dashboard e Tela de Configurações).
+5. Sempre entregue o arquivo `index.html` pronto para download sem poluir o chat com o código-fonte.
+================================================================================
+-->
+
 <html lang="pt-BR" class="dark">
 <head>
     <meta charset="UTF-8">
@@ -517,6 +533,13 @@
                         </div>
                     </div>
                 </div>
+                <!-- Rodapé discreto de Versão do Sistema na Tela Inicial -->
+                <div class="pt-1 pb-2 flex items-center justify-end">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1a1a20] border border-[#2c2c35] text-[11px] text-gray-400 font-mono">
+                        <i class="fa-solid fa-code-branch text-purple-400 text-[10px]"></i>
+                        <span x-text="appVersion"></span>
+                    </span>
+                </div>
             </div>
 
             <!-- ==================== ABA 2: TRANSAÇÕES ==================== -->
@@ -982,6 +1005,19 @@
                         </label>
                     </div>
                 </div>
+                <!-- Versão do Aplicativo -->
+                <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-4 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-code-branch text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-white">Versão do Aplicativo</p>
+                            <p class="text-[11px] text-gray-400">Controle sequencial de atualizações</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-[#121216] border border-[#2c2c35] text-xs font-mono font-semibold text-purple-300" x-text="appVersion"></span>
+                </div>
             </div>
 
         </main>
@@ -1393,6 +1429,7 @@
     <script>
         function financeApp() {
             return {
+                appVersion: 'V3.37 - 29/11/2026 01:55',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
