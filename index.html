@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.41 - 30/11/2026 15:39
+Versão Atual: V3.42 - 30/11/2026 15:54
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -817,8 +817,13 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 <button @click="openCardImportModal(c)" class="py-2 px-3 rounded-xl bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 text-xs font-semibold">
                                     <i class="fa-solid fa-file-import mr-1"></i> Importar Fatura
                                 </button>
-                                <button x-show="c.unpaidPeriodAmount > 0" @click="payCardInvoice(c)" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
-                                    Pagar Fatura (<span x-text="formatCurrency(c.unpaidPeriodAmount)"></span>)
+                                <button x-show="c.unpaidPeriodAmount > 0" @click="openPayInvoiceModal(c)" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-check-double"></i>
+                                    <span>Pagar Fatura (<span x-text="formatCurrency(c.unpaidPeriodAmount)"></span>)</span>
+                                </button>
+                                <button x-show="c.paidPeriodCount > 0" @click="reopenCardInvoice(c)" class="w-full py-2 px-3 rounded-xl bg-amber-600/15 hover:bg-amber-600/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                    <span>Reabrir Fatura (<span x-text="c.paidPeriodCount"></span> pago(s) • <span x-text="formatCurrency(c.paidPeriodAmount)"></span>)</span>
                                 </button>
                             </div>
                         </div>
@@ -1074,7 +1079,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3.5">
                             <p class="text-[11px] text-gray-400">Saldo Projetado em 6 Meses (Real)</p>
                             <p class="text-lg font-extrabold mt-0.5" :class="sixMonthForecast.endBaseBalance >= 0 ? 'text-cyan-400' : 'text-red-400'" x-text="formatCurrency(sixMonthForecast.endBaseBalance)"></p>
-                            <p class="text-[11px] text-gray-500 mt-0.5" x-text="'Alívio gradual de parcelas: ' + formatCurrency(sixMonthForecast.parcelReliefTotal)"></p>
+                            <p class="text-[11px] text-gray-500 mt-0.5" x-text="'Parcelas cartão (6m): ' + formatCurrency(sixMonthForecast.totalCardFuture) + ' • Alívio: ' + formatCurrency(sixMonthForecast.parcelReliefTotal)"></p>
                         </div>
                         <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3.5">
                             <p class="text-[11px] text-gray-400">Saldo em 6 Meses (Com Simulação)</p>
@@ -1375,24 +1380,48 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 </div>
             </div>
 
+            <!-- Opção Despesa Fixa Essencial (se Despesa fora do cartão) -->
+            <div x-show="form.type === 'expense' && !form.isCreditCard" class="bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <label class="flex items-center gap-2 text-xs text-gray-200 cursor-pointer">
+                    <input type="checkbox" x-model="form.isFixedExpense" class="accent-cyan-500">
+                    <span>Despesa fixa essencial (Aluguel, Luz, Condomínio...)</span>
+                </label>
+                <span class="text-[10px] text-cyan-400 shrink-0">Compromete renda</span>
+            </div>
+
             <!-- Opção Cartão de Crédito (se Despesa) -->
             <div x-show="form.type === 'expense' && cards.length > 0" class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3 space-y-2.5">
                 <label class="flex items-center gap-2 text-xs font-semibold text-purple-300 cursor-pointer">
                     <input type="checkbox" x-model="form.isCreditCard" class="accent-purple-600">
                     <span>Compra no Cartão de Crédito?</span>
                 </label>
-                <div x-show="form.isCreditCard" class="grid grid-cols-2 gap-2 pt-1">
-                    <div>
-                        <label class="block text-[10px] text-gray-400 mb-1">Cartão</label>
-                        <select x-model="form.cardId" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white">
-                            <template x-for="c in cards" :key="c.id">
-                                <option :value="c.id" x-text="c.name"></option>
-                            </template>
-                        </select>
+                <div x-show="form.isCreditCard" class="space-y-2.5 pt-1">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Cartão</label>
+                            <select x-model="form.cardId" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white">
+                                <template x-for="c in cards" :key="c.id">
+                                    <option :value="c.id" x-text="c.name"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Modalidade</label>
+                            <select x-model="form.cardMode" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white">
+                                <option value="installment">Parcelada (trava limite)</option>
+                                <option value="recurring">Recorrente (não trava futuro)</option>
+                            </select>
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-[10px] text-gray-400 mb-1">Parcelas</label>
-                        <input type="number" min="1" max="48" x-model.number="form.installments" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    <div class="grid grid-cols-2 gap-2 items-center">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1" x-text="form.cardMode === 'recurring' ? 'Meses de cobrança' : 'Parcelas (1x a 48x)'"></label>
+                            <input type="number" min="1" max="48" x-model.number="form.installments" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white">
+                        </div>
+                        <div class="text-[11px] pt-3" :class="form.cardMode === 'recurring' ? 'text-cyan-300' : 'text-purple-300'">
+                            <span x-show="form.cardMode === 'recurring'">Cobra o valor cheio/mês sem travar limite futuro.</span>
+                            <span x-show="form.cardMode !== 'recurring'">Divide o valor total e compromete o limite.</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1527,13 +1556,75 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
         <div @click.away="yieldModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-sm rounded-2xl p-5 space-y-3">
             <h3 class="text-sm font-bold text-white" x-text="'Atualizar Saldo / Rendimento - ' + (yieldModal.account?.name || '')"></h3>
             <p class="text-xs text-gray-400">Saldo atual no app: <strong class="text-white" x-text="formatCurrency(yieldModal.currentBalance)"></strong></p>
-            <div>
-                <label class="block text-[11px] text-gray-400 mb-1">Novo Saldo Atual no Banco (R$)</label>
-                <input type="number" step="0.01" x-model.number="yieldModal.newBalance" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-sm text-white">
+
+            <div class="grid grid-cols-2 gap-1.5 bg-[#121216] p-1 rounded-xl border border-[#2c2c35]">
+                <button type="button" @click="yieldModal.mode = 'balance'" :class="yieldModal.mode === 'balance' ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400'" class="py-1.5 rounded-lg text-[11px]">Novo Saldo Total</button>
+                <button type="button" @click="yieldModal.mode = 'direct'" :class="yieldModal.mode === 'direct' ? 'bg-cyan-600 text-white font-bold' : 'text-gray-400'" class="py-1.5 rounded-lg text-[11px]">Valor do Rendimento</button>
             </div>
+
+            <div x-show="yieldModal.mode === 'balance'">
+                <label class="block text-[11px] text-gray-400 mb-1">Novo Saldo Atual no Banco (R$)</label>
+                <input type="number" step="0.01" x-model.number="yieldModal.newBalance" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-sm text-white font-bold">
+                <p class="text-[11px] mt-1" :class="(Number(yieldModal.newBalance) - Number(yieldModal.currentBalance)) >= 0 ? 'text-emerald-400' : 'text-red-400'"
+                   x-text="'Diferença calculada: ' + ((Number(yieldModal.newBalance) - Number(yieldModal.currentBalance)) >= 0 ? '+' : '') + formatCurrency(Number(yieldModal.newBalance) - Number(yieldModal.currentBalance))"></p>
+            </div>
+
+            <div x-show="yieldModal.mode === 'direct'">
+                <label class="block text-[11px] text-gray-400 mb-1">Rendimento Líquido do Período (R$)</label>
+                <input type="number" step="0.01" x-model.number="yieldModal.yieldAmount" placeholder="Ex: 85,40" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-sm text-white font-bold">
+                <p class="text-[11px] text-cyan-300 mt-1" x-text="'Novo saldo projetado: ' + formatCurrency(Number(yieldModal.currentBalance) + (Number(yieldModal.yieldAmount) || 0))"></p>
+            </div>
+
             <div class="flex justify-end gap-2 pt-2">
                 <button @click="yieldModal.open = false" class="px-4 py-2 rounded-xl bg-[#252530] text-xs text-gray-300">Cancelar</button>
-                <button @click="applyYieldUpdate()" class="px-4 py-2 rounded-xl bg-cyan-600 text-xs font-bold text-white">Atualizar</button>
+                <button @click="applyYieldUpdate()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white">Atualizar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PAGAR FATURA DO CARTÃO ==================== -->
+    <div x-show="payInvoiceModal.open" x-cloak class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div @click.away="payInvoiceModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-md rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-credit-card text-emerald-400"></i>
+                    <span x-text="'Pagar Fatura - ' + (payInvoiceModal.card?.name || '')"></span>
+                </h3>
+                <button @click="payInvoiceModal.open = false" class="text-gray-400 hover:text-white">&times;</button>
+            </div>
+
+            <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3 flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] text-gray-400">Total em aberto na fatura</p>
+                    <p class="text-base font-extrabold text-emerald-400" x-text="formatCurrency(payInvoiceModal.amount)"></p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-purple-600/20 text-purple-300 text-xs font-semibold" x-text="payInvoiceModal.count + ' lançamento(s)'"></span>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] text-gray-400">Data em que a fatura foi paga</label>
+                    <div class="flex gap-1.5">
+                        <button type="button" @click="payInvoiceModal.paymentDate = new Date().toISOString().slice(0, 10)" class="text-[10px] px-2 py-0.5 rounded bg-[#252530] text-cyan-300 hover:bg-[#2f2f3d]">Hoje</button>
+                        <button type="button" x-show="payInvoiceModal.dueDate" @click="payInvoiceModal.paymentDate = payInvoiceModal.dueDate" class="text-[10px] px-2 py-0.5 rounded bg-[#252530] text-purple-300 hover:bg-[#2f2f3d]">Dia do Vencimento</button>
+                    </div>
+                </div>
+                <input type="date" x-model="payInvoiceModal.paymentDate" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+            </div>
+
+            <label class="flex items-start gap-2.5 bg-[#121216] border border-[#2c2c35] rounded-xl p-3 cursor-pointer">
+                <input type="checkbox" x-model="payInvoiceModal.moveItemsToPaymentDate" class="mt-0.5 accent-emerald-500">
+                <div class="text-xs">
+                    <p class="font-semibold text-gray-200">Atualizar data dos lançamentos para o dia do pagamento</p>
+                    <p class="text-[11px] text-gray-400 mt-0.5">Ideal para pagamento antecipado: reflete a saída no extrato e no saldo do dia exato em que você pagou (e guarda o vencimento original caso precise reabrir).</p>
+                </div>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" @click="payInvoiceModal.open = false" class="px-4 py-2 rounded-xl bg-[#252530] text-xs text-gray-300">Cancelar</button>
+                <button type="button" @click="confirmPayCardInvoice()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5">
+                    <i class="fa-solid fa-check"></i> Confirmar Pagamento
+                </button>
             </div>
         </div>
     </div>
@@ -1563,27 +1654,49 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 
     <!-- ==================== MODAL: IMPORTAR FATURA DO CARTÃO ==================== -->
     <div x-show="cardImportModal.open" x-cloak class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-        <div @click.away="cardImportModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-xl rounded-2xl p-5 max-h-[90vh] overflow-y-auto space-y-3">
+        <div @click.away="cardImportModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-2xl rounded-2xl p-5 max-h-[90vh] overflow-y-auto space-y-3">
             <div class="flex justify-between items-center">
                 <h3 class="text-sm font-bold text-white" x-text="'Importar Fatura - ' + (cardImportModal.card?.name || '')"></h3>
                 <button @click="cardImportModal.open = false" class="text-gray-400 hover:text-white">&times;</button>
             </div>
-            <textarea x-model="cardImportModal.rawText" rows="4" placeholder="Cole aqui as linhas copiadas da fatura (ex: 21/11/2026 Rolê — R$ 46,00)..." class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl p-3 text-xs text-white"></textarea>
-            <button @click="parseCardInvoiceText()" class="px-4 py-2 rounded-xl bg-cyan-600 text-white text-xs font-semibold">Ler Linhas Coladas</button>
 
-            <div x-show="cardImportModal.items.length > 0" class="space-y-2 max-h-60 overflow-y-auto">
+            <div class="flex flex-wrap items-center gap-2">
+                <label class="px-3.5 py-2 rounded-xl bg-purple-600/20 border border-purple-500/40 hover:bg-purple-600/30 text-purple-200 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-arrow-up"></i>
+                    <span>Subir Arquivo (CSV, Excel, OFX)</span>
+                    <input type="file" accept=".csv,.xlsx,.xls,.ofx,.txt" @change="handleCardInvoiceFile($event)" class="hidden">
+                </label>
+                <span class="text-[11px] text-gray-400">ou cole o texto da fatura abaixo:</span>
+            </div>
+
+            <textarea x-model="cardImportModal.rawText" rows="4" placeholder="Cole aqui as linhas copiadas do app/PDF do banco (ex: 21/11/2026 Rolê — R$ 46,00 ou blocos multi-linha)..." class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl p-3 text-xs text-white"></textarea>
+            <div class="flex items-center justify-between gap-2">
+                <button @click="parseCardInvoiceText()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Ler Linhas Coladas</button>
+                <span x-show="cardImportModal.items.length > 0" class="text-xs text-gray-300">
+                    Selecionados: <strong class="text-emerald-400" x-text="cardImportModal.items.filter(i => i.selected).length"></strong> •
+                    Total: <strong class="text-purple-300" x-text="formatCurrency(cardImportModal.items.filter(i => i.selected).reduce((a, b) => a + (Number(b.amount) || 0), 0))"></strong>
+                </span>
+            </div>
+
+            <div x-show="cardImportModal.items.length > 0" class="space-y-2 max-h-64 overflow-y-auto pr-1">
                 <template x-for="(it, i) in cardImportModal.items" :key="i">
-                    <div class="flex items-center justify-between gap-2 bg-[#121216] p-2 rounded-xl text-xs">
-                        <input type="checkbox" x-model="it.selected" class="accent-purple-600">
-                        <input type="date" x-model="it.date" class="bg-[#1a1a20] border border-[#2c2c35] rounded px-2 py-1 text-[11px] text-white">
-                        <input type="text" x-model="it.description" class="flex-1 bg-[#1a1a20] border border-[#2c2c35] rounded px-2 py-1 text-[11px] text-white">
-                        <span class="font-bold text-purple-300" x-text="formatCurrency(it.amount)"></span>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-[#121216] border border-[#252530] p-2 rounded-xl text-xs">
+                        <input type="checkbox" x-model="it.selected" class="accent-purple-600 shrink-0">
+                        <input type="date" x-model="it.date" class="bg-[#1a1a20] border border-[#2c2c35] rounded px-2 py-1 text-[11px] text-white shrink-0">
+                        <input type="text" x-model="it.description" class="flex-1 min-w-[120px] bg-[#1a1a20] border border-[#2c2c35] rounded px-2 py-1 text-[11px] text-white">
+                        <select x-model="it.category" class="bg-[#1a1a20] border border-[#2c2c35] rounded px-2 py-1 text-[11px] text-gray-200 max-w-[120px]">
+                            <template x-for="cat in allCategoryNames" :key="cat">
+                                <option :value="cat" x-text="cat"></option>
+                            </template>
+                        </select>
+                        <span class="font-bold text-purple-300 shrink-0" x-text="formatCurrency(it.amount)"></span>
                     </div>
                 </template>
             </div>
 
             <div x-show="cardImportModal.items.length > 0" class="flex justify-end gap-2 pt-2">
-                <button @click="confirmCardInvoiceImport()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Importar Selecionados</button>
+                <button @click="cardImportModal.open = false" class="px-4 py-2 rounded-xl bg-[#252530] text-gray-300 text-xs">Cancelar</button>
+                <button @click="confirmCardInvoiceImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Importar Selecionados</button>
             </div>
         </div>
     </div>
@@ -1650,7 +1763,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.41 - 30/11/2026 15:39',
+                appVersion: 'V3.42 - 30/11/2026 15:54',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1708,7 +1821,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 accountModalOpen: false,
                 accountForm: { name: '', bank: 'nubank', owner: 'Casa', initialBalance: 0, goal: 0 },
 
-                yieldModal: { open: false, account: null, currentBalance: 0, newBalance: 0 },
+                initialCloudSynced: false,
+                yieldModal: { open: false, mode: 'balance', account: null, currentBalance: 0, newBalance: 0, yieldAmount: 0 },
+                payInvoiceModal: { open: false, card: null, amount: 0, count: 0, dueDate: '', paymentDate: '', moveItemsToPaymentDate: true },
                 categoryModal: { open: false, originalName: '', name: '', color: '#8b5cf6', icon: 'fa-tag' },
                 cardImportModal: { open: false, card: null, rawText: '', items: [] },
                 mobillsImportModalOpen: false,
@@ -1816,7 +1931,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     setInterval(() => this.pullFromCloud(), 10000);
                 },
 
-                async pushToCloud() {
+                async pushToCloud(forceOverride = false) {
+                    if (!this.initialCloudSynced && !forceOverride) {
+                        await this.pullFromCloud();
+                    }
                     try {
                         const payload = {
                             items: this.transactions,
@@ -1835,6 +1953,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         });
                         if (res.ok) {
                             this.cloudConnected = true;
+                            this.initialCloudSynced = true;
                             this.syncStatusText = 'Sincronizado com Firebase';
                         }
                     } catch (e) {
@@ -1849,6 +1968,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         if (!res.ok) return;
                         const data = await res.json();
                         this.cloudConnected = true;
+                        this.initialCloudSynced = true;
                         this.syncStatusText = 'Sincronizado com Firebase';
                         if (data && (data.updatedAt || 0) > this.lastUpdatedAt) {
                             this.transactions = Array.isArray(data.items) ? data.items : [];
@@ -2201,15 +2321,33 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         ? `${this.selectedYear}-`
                         : `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
                     const startBound = this.isAnnualView ? `${this.selectedYear}-01-01` : `${prefix}-01`;
+                    const endBound = this.isAnnualView ? `${this.selectedYear}-12-31` : `${prefix}-31`;
                     return this.cards.filter(c => this.selectedOwner === 'Todos' || c.owner === this.selectedOwner || c.owner === 'Casa').map(c => {
                         const periodItems = this.transactions.filter(t => t.cardId === c.id && t.date && t.date.startsWith(prefix));
                         const periodInvoice = periodItems.reduce((a, b) => a + (Number(b.amount) || 0), 0);
-                        const unpaidPeriodAmount = periodItems.filter(t => t.status !== 'completed').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-                        const futureCommitted = this.transactions.filter(t => t.cardId === c.id && t.status !== 'completed' && t.date >= startBound).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+                        const unpaidItems = periodItems.filter(t => t.status !== 'completed');
+                        const paidItems = periodItems.filter(t => t.status === 'completed');
+                        const unpaidPeriodAmount = unpaidItems.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+                        const paidPeriodAmount = paidItems.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+                        // Parcelas travam limite futuro; recorrências de cartão comprometem apenas o período vigente
+                        const futureCommitted = this.transactions.filter(t => {
+                            if (t.cardId !== c.id || t.status === 'completed' || !t.date || t.date < startBound) return false;
+                            if (t.isCardRecurring && t.date > endBound) return false;
+                            return true;
+                        }).reduce((a, b) => a + (Number(b.amount) || 0), 0);
                         const limit = Number(c.limit) || 0;
                         const projectedAvailable = Math.max(0, limit - futureCommitted);
                         const usagePercent = limit > 0 ? Math.round((futureCommitted / limit) * 100) : 0;
-                        return { ...c, periodInvoice, unpaidPeriodAmount, periodCount: periodItems.length, projectedAvailable, usagePercent };
+                        return {
+                            ...c,
+                            periodInvoice,
+                            unpaidPeriodAmount,
+                            paidPeriodAmount,
+                            paidPeriodCount: paidItems.length,
+                            periodCount: periodItems.length,
+                            projectedAvailable,
+                            usagePercent
+                        };
                     });
                 },
 
@@ -2239,12 +2377,68 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     this.saveAll();
                 },
 
-                payCardInvoice(card) {
+                openPayInvoiceModal(card) {
                     const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const unpaid = this.transactions.filter(t => t.cardId === card.id && t.status !== 'completed' && t.date && t.date.startsWith(prefix));
+                    if (unpaid.length === 0) return;
+                    const dueDay = String(card.dueDay || 10).padStart(2, '0');
+                    const defaultDueDate = `${prefix}-${dueDay}`;
+                    const today = new Date().toISOString().slice(0, 10);
+                    const total = unpaid.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+                    this.payInvoiceModal = {
+                        open: true,
+                        card,
+                        amount: total,
+                        count: unpaid.length,
+                        dueDate: defaultDueDate,
+                        paymentDate: today,
+                        moveItemsToPaymentDate: true
+                    };
+                },
+
+                confirmPayCardInvoice() {
+                    const card = this.payInvoiceModal.card;
+                    if (!card) return;
+                    const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const payDate = this.payInvoiceModal.paymentDate || new Date().toISOString().slice(0, 10);
+                    const moveDate = Boolean(this.payInvoiceModal.moveItemsToPaymentDate);
+
                     this.transactions.forEach(t => {
-                        if (t.cardId === card.id && t.date && t.date.startsWith(prefix)) t.status = 'completed';
+                        if (t.cardId === card.id && t.status !== 'completed' && t.date && t.date.startsWith(prefix)) {
+                            t.status = 'completed';
+                            if (moveDate && payDate && t.date !== payDate) {
+                                if (!t.originalDueDate) t.originalDueDate = t.date;
+                                t.date = payDate;
+                            }
+                        }
                     });
+                    this.payInvoiceModal.open = false;
                     this.saveAll();
+                },
+
+                reopenCardInvoice(card) {
+                    const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const dueDay = String(card.dueDay || 10).padStart(2, '0');
+                    const fallbackDueDate = `${prefix}-${dueDay}`;
+                    let changed = false;
+
+                    this.transactions.forEach(t => {
+                        if (t.cardId === card.id && t.status === 'completed') {
+                            const matchesCurrentPeriod = t.date && t.date.startsWith(prefix);
+                            const matchesOriginalPeriod = t.originalDueDate && t.originalDueDate.startsWith(prefix);
+                            if (matchesCurrentPeriod || matchesOriginalPeriod) {
+                                t.status = 'pending';
+                                if (t.originalDueDate) {
+                                    t.date = t.originalDueDate;
+                                    delete t.originalDueDate;
+                                } else if (!matchesCurrentPeriod) {
+                                    t.date = fallbackDueDate;
+                                }
+                                changed = true;
+                            }
+                        }
+                    });
+                    if (changed) this.saveAll();
                 },
 
                 get savingsAccountsWithBalance() {
@@ -2287,18 +2481,22 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 openYieldModal(acc) {
                     this.yieldModal = {
                         open: true,
+                        mode: 'balance',
                         account: acc,
                         currentBalance: acc.currentBalance,
-                        newBalance: acc.currentBalance
+                        newBalance: acc.currentBalance,
+                        yieldAmount: 0
                     };
                 },
 
                 applyYieldUpdate() {
                     const acc = this.savingsAccounts.find(a => a.id === this.yieldModal.account.id);
                     if (!acc) return;
-                    const diff = Number(this.yieldModal.newBalance) - Number(this.yieldModal.currentBalance);
+                    const diff = this.yieldModal.mode === 'direct'
+                        ? (Number(this.yieldModal.yieldAmount) || 0)
+                        : (Number(this.yieldModal.newBalance) - Number(this.yieldModal.currentBalance));
                     if (!acc.yieldHistory) acc.yieldHistory = [];
-                    acc.yieldHistory.unshift({ date: new Date().toISOString().slice(0, 10), diff });
+                    acc.yieldHistory.unshift({ date: new Date().toISOString().slice(0, 10), diff: Math.round(diff * 100) / 100 });
                     this.yieldModal.open = false;
                     this.saveAll();
                 },
@@ -2316,7 +2514,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         const amt = Number(t.amount) || 0;
                         const isCard = Boolean(t.cardId);
                         const isSeries = Boolean(t.seriesId) || /\(\d+\/\d+\)/.test(t.description || '');
-                        if (isCard || isSeries) {
+                        const isFixed = Boolean(t.isFixedExpense) || ['Casa', 'Educação', 'Saúde'].includes(t.category);
+                        if (isCard || isSeries || isFixed) {
                             committed += amt;
                         }
                     });
@@ -2586,6 +2785,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     const endBaseBalance = months[months.length - 1]?.baseBalance || 0;
                     const endSimBalance = months[months.length - 1]?.simBalance || 0;
                     const parcelReliefTotal = Math.max(0, (months[0]?.expense || 0) - (months[months.length - 1]?.expense || 0));
+                    const totalCardFuture = this.transactions
+                        .filter(t => t.cardId && t.type === 'expense' && t.date >= startCutoff)
+                        .filter(t => this.selectedOwner === 'Todos' || t.owner === this.selectedOwner || t.owner === 'Casa')
+                        .reduce((a, t) => a + (Number(t.amount) || 0), 0);
                     const lowestMonth = months.reduce((min, cur) => cur.simBalance < min.simBalance ? cur : min, months[0]);
 
                     let simVerdict = { level: 'ok', title: '', detail: '' };
@@ -2627,6 +2830,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         endSimBalance,
                         simDiffTotal: endSimBalance - endBaseBalance,
                         parcelReliefTotal,
+                        totalCardFuture,
                         lowestMonth,
                         simVerdict
                     };
@@ -2699,7 +2903,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         category: type === 'income' ? 'Salário' : 'Alimentação',
                         owner: this.selectedOwner !== 'Todos' ? this.selectedOwner : 'Casa',
                         status: 'completed',
+                        isFixedExpense: false,
                         isCreditCard: false,
+                        cardMode: 'installment',
                         cardId: this.cards[0]?.id || '',
                         installments: 1,
                         fromAccount: 'Carteira',
@@ -2723,7 +2929,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         category: tx.category,
                         owner: tx.owner || 'Casa',
                         status: tx.status,
+                        isFixedExpense: Boolean(tx.isFixedExpense),
                         isCreditCard: Boolean(tx.cardId),
+                        cardMode: tx.isCardRecurring ? 'recurring' : 'installment',
                         cardId: tx.cardId || '',
                         installments: 1,
                         fromAccount: tx.fromAccount || 'Carteira',
@@ -2787,6 +2995,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             t.category = this.form.category;
                             t.owner = this.form.owner;
                             t.status = this.form.status;
+                            t.isFixedExpense = Boolean(this.form.isFixedExpense);
                             if (this.editScope === 'single') {
                                 t.description = this.form.description.trim();
                                 t.date = this.form.date;
@@ -2795,7 +3004,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     } else if (this.form.type === 'expense' && this.form.isCreditCard && this.form.cardId) {
                         const card = this.cards.find(c => c.id === this.form.cardId);
                         const n = Math.max(1, Number(this.form.installments) || 1);
-                        const partVal = Math.round((amount / n) * 100) / 100;
+                        const isRecurring = this.form.cardMode === 'recurring';
+                        const partVal = isRecurring ? amount : (Math.round((amount / n) * 100) / 100);
                         const seriesId = n > 1 ? 'ser_' + Date.now() : null;
                         const [y, m, d] = this.form.date.split('-').map(Number);
                         let startMonthOffset = (card && d > Number(card.closingDay)) ? 1 : 0;
@@ -2814,7 +3024,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 category: this.form.category,
                                 owner: this.form.owner,
                                 status: 'pending',
-                                cardId: card.id
+                                cardId: card.id,
+                                isCardRecurring: isRecurring
                             });
                         }
                     } else {
@@ -2839,6 +3050,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 category: this.form.category,
                                 owner: this.form.owner,
                                 status: i === 0 ? this.form.status : 'pending',
+                                isFixedExpense: Boolean(this.form.isFixedExpense),
                                 fromAccount: this.form.fromAccount,
                                 toAccount: this.form.toAccount
                             });
@@ -2897,24 +3109,150 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     this.cardImportModal = { open: true, card, rawText: '', items: [] };
                 },
 
+                guessCategoryFromDescription(desc) {
+                    const d = (desc || '').toLowerCase();
+                    if (/supermerc|mercado|atacad|assai|carrefour|pao de acucar|padaria|acougue|hortifruti/.test(d)) return 'Alimentação';
+                    if (/ifood|restaurante|lanchonete|pizza|burger|cafe|sorvete|bar |role|rolê/.test(d)) return 'Alimentação';
+                    if (/uber|99app|posto|combustivel|gasolina|etanol|estacionamento|pedagio|sem parar/.test(d)) return 'Transporte';
+                    if (/farmacia|drogaria|droga|hospital|clinica|exame|medico|dentista|unimed/.test(d)) return 'Saúde';
+                    if (/netflix|spotify|amazon prime|disney|hbo|youtube|icloud|google|assinatura/.test(d)) return 'Assinatura';
+                    if (/escola|faculdade|curso|livraria|papelaria|udemy/.test(d)) return 'Educação';
+                    if (/energia|enel|cpfl|agua|sabesp|internet|vivo|claro|tim|aluguel|condominio/.test(d)) return 'Casa';
+                    return 'Compras';
+                },
+
                 parseCardInvoiceText() {
-                    const lines = this.cardImportModal.rawText.split(/\r?\n/).map(l => l.replace(/[\u200B-\u200D\uFEFF]/g, '').trim()).filter(Boolean);
+                    const lines = this.cardImportModal.rawText
+                        .split(/\r?\n/)
+                        .map(l => l.replace(/[\u200B-\u200D\uFEFF]/g, '').trim())
+                        .filter(Boolean);
                     const parsed = [];
                     const yr = this.selectedYear;
+                    let pendingDate = null;
+                    let pendingDesc = [];
+
+                    const monthNames = { jan: '01', fev: '02', mar: '03', abr: '04', mai: '05', jun: '06', jul: '07', ago: '08', set: '09', out: '10', nov: '11', dez: '12' };
+
+                    const extractDate = (txt) => {
+                        const m1 = txt.match(/(\d{2})\/(\d{2})(?:\/(\d{4}))?/);
+                        if (m1) return { iso: `${m1[3] || yr}-${m1[2]}-${m1[1]}`, raw: m1[0] };
+                        const m2 = txt.match(/(\d{1,2})\s*(?:de\s*)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/i);
+                        if (m2) {
+                            const day = String(m2[1]).padStart(2, '0');
+                            const mon = monthNames[m2[2].toLowerCase()];
+                            return { iso: `${yr}-${mon}-${day}`, raw: m2[0] };
+                        }
+                        return null;
+                    };
+
                     lines.forEach(line => {
-                        const dateMatch = line.match(/(\d{2})\/(\d{2})(?:\/(\d{4}))?/);
-                        const valMatch = line.match(/R\$?\s*([\d.]+,\d{2})/);
-                        if (dateMatch && valMatch) {
-                            const d = dateMatch[1];
-                            const m = dateMatch[2];
-                            const y = dateMatch[3] || String(yr);
+                        if (/pagamento\s+(de\s+)?fatura|credito\s+em\s+fatura/i.test(line)) return;
+                        const dFound = extractDate(line);
+                        const valMatch = line.match(/(?:R\$\s*)?([\d.]+,\d{2})/);
+
+                        if (dFound && valMatch) {
                             const amount = parseFloat(valMatch[1].replace(/\./g, '').replace(',', '.'));
-                            let desc = line.replace(dateMatch[0], '').replace(valMatch[0], '').replace(/[—–-]/g, ' ').trim();
-                            if (!desc) desc = 'Compra Cartão';
-                            parsed.push({ selected: true, date: `${y}-${m}-${d}`, description: desc, amount });
+                            if (amount > 0) {
+                                let desc = line.replace(dFound.raw, '').replace(valMatch[0], '').replace(/[—–-]/g, ' ').replace(/\s+/g, ' ').trim();
+                                if (!desc && pendingDesc.length) desc = pendingDesc.join(' ');
+                                if (!desc) desc = 'Compra Cartão';
+                                parsed.push({ selected: true, date: dFound.iso, description: desc, category: this.guessCategoryFromDescription(desc), amount });
+                            }
+                            pendingDate = null;
+                            pendingDesc = [];
+                        } else if (dFound && !valMatch) {
+                            pendingDate = dFound.iso;
+                            const rem = line.replace(dFound.raw, '').replace(/[—–-]/g, ' ').trim();
+                            if (rem) pendingDesc.push(rem);
+                        } else if (!dFound && valMatch) {
+                            const amount = parseFloat(valMatch[1].replace(/\./g, '').replace(',', '.'));
+                            const rem = line.replace(valMatch[0], '').replace(/[—–-]/g, ' ').trim();
+                            if (rem) pendingDesc.push(rem);
+                            if (amount > 0 && (pendingDate || pendingDesc.length > 0)) {
+                                const desc = pendingDesc.join(' ').trim() || 'Compra Cartão';
+                                const fallbackDate = pendingDate || `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}-01`;
+                                parsed.push({ selected: true, date: fallbackDate, description: desc, category: this.guessCategoryFromDescription(desc), amount });
+                            }
+                            pendingDate = null;
+                            pendingDesc = [];
+                        } else {
+                            if (pendingDate || line.length > 2) pendingDesc.push(line);
                         }
                     });
                     this.cardImportModal.items = parsed;
+                },
+
+                handleCardInvoiceFile(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        if (ext === 'ofx' || ext === 'txt') {
+                            const text = String(evt.target.result || '');
+                            if (ext === 'ofx') {
+                                const trns = text.split(/<STMTTRN>/i).slice(1);
+                                const parsed = [];
+                                trns.forEach(block => {
+                                    const dtM = block.match(/<DTPOSTED>(\d{4})(\d{2})(\d{2})/i);
+                                    const amtM = block.match(/<TRNAMT>([-\d.]+)/i);
+                                    const memoM = block.match(/<MEMO>([^<
+]+)/i);
+                                    if (dtM && amtM) {
+                                        const amt = Math.abs(parseFloat(amtM[1]));
+                                        const desc = (memoM ? memoM[1] : 'Compra Cartão').trim();
+                                        if (amt > 0 && !/pagamento/i.test(desc)) {
+                                            parsed.push({
+                                                selected: true,
+                                                date: `${dtM[1]}-${dtM[2]}-${dtM[3]}`,
+                                                description: desc,
+                                                category: this.guessCategoryFromDescription(desc),
+                                                amount: amt
+                                            });
+                                        }
+                                    }
+                                });
+                                this.cardImportModal.items = parsed;
+                            } else {
+                                this.cardImportModal.rawText = text;
+                                this.parseCardInvoiceText();
+                            }
+                        } else if (typeof XLSX !== 'undefined') {
+                            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+                            const ws = wb.Sheets[wb.SheetNames[0]];
+                            const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                            const parsed = [];
+                            rows.forEach(r => {
+                                const keys = Object.keys(r);
+                                const dateKey = keys.find(k => /data|date/i.test(k));
+                                const descKey = keys.find(k => /descr|title|estabelecimento|historico|lançamento/i.test(k));
+                                const valKey = keys.find(k => /valor|amount|quantia/i.test(k));
+                                if (!valKey) return;
+                                let rawVal = r[valKey];
+                                let amount = typeof rawVal === 'number'
+                                    ? rawVal
+                                    : parseFloat(String(rawVal).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+                                if (!amount || amount <= 0) return;
+                                const desc = String(r[descKey] || 'Compra Cartão').trim();
+                                if (/pagamento\s+(de\s+)?fatura/i.test(desc)) return;
+                                let isoDate = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}-01`;
+                                const rawDate = String(r[dateKey] || '').trim();
+                                const dm = rawDate.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+                                if (dm) isoDate = `${dm[3]}-${dm[2]}-${dm[1]}`;
+                                else if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) isoDate = rawDate.slice(0, 10);
+                                parsed.push({
+                                    selected: true,
+                                    date: isoDate,
+                                    description: desc,
+                                    category: this.guessCategoryFromDescription(desc),
+                                    amount: Math.round(amount * 100) / 100
+                                });
+                            });
+                            this.cardImportModal.items = parsed;
+                        }
+                    };
+                    if (ext === 'ofx' || ext === 'txt') reader.readAsText(file);
+                    else reader.readAsBinaryString(file);
                 },
 
                 confirmCardInvoiceImport() {
@@ -2925,10 +3263,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         this.transactions.push({
                             id: 'tx_' + Date.now() + '_' + idx,
                             type: 'expense',
-                            amount: it.amount,
+                            amount: Number(it.amount) || 0,
                             description: it.description,
                             date: dueDate,
-                            category: 'Compras',
+                            category: it.category || 'Compras',
                             owner: card.owner || 'Casa',
                             status: 'pending',
                             cardId: card.id
