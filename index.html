@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.38 - 30/11/2026 07:58
+Versão Atual: V3.39 - 30/11/2026 14:23
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -266,6 +266,11 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 
                         <button @click="goToToday()" class="px-2.5 py-1.5 rounded-full bg-[#1e1e26] border border-[#2c2c35] text-xs font-medium text-gray-300 hover:text-white">
                             Hoje
+                        </button>
+
+                        <button @click="toggleAnnualView()" :class="isAnnualView ? 'bg-purple-600 text-white border-purple-500 font-semibold shadow-lg shadow-purple-900/30' : 'bg-[#1e1e26] text-gray-300 border-[#2c2c35] hover:text-white'" class="px-2.5 py-1.5 rounded-full border text-xs font-medium transition flex items-center gap-1 whitespace-nowrap">
+                            <i class="fa-solid fa-layer-group text-[10px]"></i>
+                            <span>Consolidado Ano</span>
                         </button>
                     </div>
                 </div>
@@ -695,7 +700,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 
                             <div class="grid grid-cols-3 gap-2 bg-[#121216] rounded-xl p-3 border border-[#2c2c35]">
                                 <div>
-                                    <p class="text-[10px] text-gray-400">Fatura Mês</p>
+                                    <p class="text-[10px] text-gray-400" x-text="isAnnualView ? 'Faturas Ano' : 'Fatura Mês'"></p>
                                     <p class="text-xs font-bold text-purple-400 mt-0.5" x-text="formatCurrency(c.periodInvoice)"></p>
                                 </div>
                                 <div>
@@ -903,7 +908,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         </thead>
                         <tbody class="divide-y divide-[#25252e]">
                             <template x-for="row in annualSummaryRows" :key="row.monthIdx">
-                                <tr @click="selectedMonth = row.monthIdx; switchTab('dashboard')" class="hover:bg-[#22222c] cursor-pointer">
+                                <tr @click="selectedMonth = row.monthIdx; isAnnualView = false; switchTab('dashboard')" class="hover:bg-[#22222c] cursor-pointer">
                                     <td class="py-2.5 px-2 font-semibold text-white" x-text="row.label"></td>
                                     <td class="py-2.5 px-2 text-right text-emerald-400" x-text="formatCurrency(row.income)"></td>
                                     <td class="py-2.5 px-2 text-right text-red-400" x-text="formatCurrency(row.expense)"></td>
@@ -1429,7 +1434,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.38 - 30/11/2026 07:58',
+                appVersion: 'V3.39 - 30/11/2026 14:23',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1545,6 +1550,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     this.$watch('activeTab', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('selectedMonth', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('selectedYear', () => this.$nextTick(() => this.renderCharts()));
+                    this.$watch('isAnnualView', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('selectedOwner', () => this.$nextTick(() => this.renderCharts()));
                     this.$nextTick(() => this.renderCharts());
                 },
@@ -1664,15 +1670,18 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get formattedSelectedMonth() {
+                    if (this.isAnnualView) return `Ano ${this.selectedYear}`;
                     return `${this.monthShortNames[this.selectedMonth]} ${this.selectedYear}`;
                 },
 
                 prevMonth() {
+                    if (this.isAnnualView) { this.selectedYear--; return; }
                     if (this.selectedMonth === 0) { this.selectedMonth = 11; this.selectedYear--; }
                     else { this.selectedMonth--; }
                 },
 
                 nextMonth() {
+                    if (this.isAnnualView) { this.selectedYear++; return; }
                     if (this.selectedMonth === 11) { this.selectedMonth = 0; this.selectedYear++; }
                     else { this.selectedMonth++; }
                 },
@@ -1681,6 +1690,11 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     const now = new Date();
                     this.selectedYear = now.getFullYear();
                     this.selectedMonth = now.getMonth();
+                    this.isAnnualView = false;
+                },
+
+                toggleAnnualView() {
+                    this.isAnnualView = !this.isAnnualView;
                 },
 
                 monthHasData(y, m) {
@@ -1724,7 +1738,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get basePeriodTransactions() {
-                    const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const prefix = this.isAnnualView
+                        ? `${this.selectedYear}-`
+                        : `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
                     return this.transactions.filter(t => {
                         if (!t.date || !t.date.startsWith(prefix)) return false;
                         if (this.selectedOwner !== 'Todos' && t.owner !== this.selectedOwner && t.owner !== 'Casa') return false;
@@ -1733,7 +1749,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get priorAccumulatedBalances() {
-                    const cutoff = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}-01`;
+                    const cutoff = this.isAnnualView
+                        ? `${this.selectedYear}-01-01`
+                        : `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}-01`;
                     let priorCompleted = 0;
                     let priorProjected = 0;
                     this.transactions.forEach(t => {
@@ -1965,13 +1983,15 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get filteredCardsSummary() {
-                    const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
-                    const periodEnd = `${prefix}-31`;
+                    const prefix = this.isAnnualView
+                        ? `${this.selectedYear}-`
+                        : `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const startBound = this.isAnnualView ? `${this.selectedYear}-01-01` : `${prefix}-01`;
                     return this.cards.filter(c => this.selectedOwner === 'Todos' || c.owner === this.selectedOwner || c.owner === 'Casa').map(c => {
                         const periodItems = this.transactions.filter(t => t.cardId === c.id && t.date && t.date.startsWith(prefix));
                         const periodInvoice = periodItems.reduce((a, b) => a + (Number(b.amount) || 0), 0);
                         const unpaidPeriodAmount = periodItems.filter(t => t.status !== 'completed').reduce((a, b) => a + (Number(b.amount) || 0), 0);
-                        const futureCommitted = this.transactions.filter(t => t.cardId === c.id && t.status !== 'completed' && t.date >= `${prefix}-01`).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+                        const futureCommitted = this.transactions.filter(t => t.cardId === c.id && t.status !== 'completed' && t.date >= startBound).reduce((a, b) => a + (Number(b.amount) || 0), 0);
                         const limit = Number(c.limit) || 0;
                         const projectedAvailable = Math.max(0, limit - futureCommitted);
                         const usagePercent = limit > 0 ? Math.round((futureCommitted / limit) * 100) : 0;
