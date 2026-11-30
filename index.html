@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.40 - 30/11/2026 15:21
+Versão Atual: V3.41 - 30/11/2026 15:39
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -934,9 +934,13 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 
             <!-- ==================== ABA 6: RELATÓRIOS & PREVISÕES ==================== -->
             <div x-show="activeTab === 'reports'" class="space-y-4">
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
                     <button @click="reportSubTab = 'categories'" :class="reportSubTab === 'categories' ? 'bg-purple-600 text-white' : 'bg-[#1a1a20] text-gray-400'" class="px-4 py-2 rounded-xl text-xs font-semibold border border-[#2c2c35]">Por Categorias</button>
                     <button @click="reportSubTab = 'annual'" :class="reportSubTab === 'annual' ? 'bg-purple-600 text-white' : 'bg-[#1a1a20] text-gray-400'" class="px-4 py-2 rounded-xl text-xs font-semibold border border-[#2c2c35]">Evolução Anual (<span x-text="selectedYear"></span>)</button>
+                    <button @click="reportSubTab = 'forecast'" :class="reportSubTab === 'forecast' ? 'bg-purple-600 text-white font-bold shadow-lg shadow-purple-900/30' : 'bg-[#1a1a20] text-gray-400 hover:text-white'" class="px-4 py-2 rounded-xl text-xs font-semibold border border-[#2c2c35] flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles text-cyan-400"></i>
+                        <span>Previsões & Simulador (6 Meses)</span>
+                    </button>
                 </div>
 
                 <!-- Sub-aba Categorias -->
@@ -1004,6 +1008,120 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             </template>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Sub-aba Previsões & Simulador (Etapa 3: 6 Meses + "E se eu comprar/cortar?") -->
+                <div x-show="reportSubTab === 'forecast'" class="space-y-4">
+                    <!-- Simulador "E se eu..." -->
+                    <div class="bg-[#1a1a20] border border-purple-500/40 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-sliders text-purple-400"></i>
+                                    <span>Simulador "E se eu..." (Teste de Impacto antes de Decidir)</span>
+                                </h3>
+                                <p class="text-xs text-gray-400 mt-0.5">Simule uma nova compra parcelada ou um corte/renda extra sem alterar seus lançamentos reais.</p>
+                            </div>
+                            <button x-show="simScenario.amount > 0" @click="resetSimulator()" class="px-3 py-1.5 rounded-xl bg-[#252530] hover:bg-[#30303e] text-xs text-gray-300 font-semibold">
+                                Limpar Simulação
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] text-gray-400 mb-1">Cenário</label>
+                                <select x-model="simScenario.mode" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                                    <option value="expense">Nova Compra / Despesa (-)</option>
+                                    <option value="saving">Corte de Gasto / Renda Extra (+)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-gray-400 mb-1">Descrição (opcional)</label>
+                                <input type="text" x-model="simScenario.label" placeholder="Ex: Trocar geladeira, Corte delivery..." class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-gray-400 mb-1" x-text="simScenario.mode === 'expense' ? 'Valor Total (R$)' : 'Valor Mensal (R$)'"></label>
+                                <input type="number" step="0.01" min="0" x-model.number="simScenario.amount" placeholder="0,00" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white font-bold">
+                            </div>
+                            <div x-show="simScenario.mode === 'expense'">
+                                <label class="block text-[10px] text-gray-400 mb-1">Parcelas (1 a 24x)</label>
+                                <input type="number" min="1" max="24" x-model.number="simScenario.installments" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-gray-400 mb-1">Mês de Início</label>
+                                <select x-model.number="simScenario.startOffset" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                                    <template x-for="m in sixMonthForecast.months" :key="m.offset">
+                                        <option :value="m.offset" x-text="m.label"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Veredito Automático do Simulador -->
+                        <div x-show="simScenario.amount > 0" class="rounded-xl p-3 border text-xs flex items-start gap-2.5"
+                             :class="sixMonthForecast.simVerdict.level === 'danger' ? 'bg-red-500/15 border-red-500/40 text-red-200' : (sixMonthForecast.simVerdict.level === 'warn' ? 'bg-amber-500/15 border-amber-500/40 text-amber-200' : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200')">
+                            <i class="fa-solid mt-0.5 shrink-0"
+                               :class="sixMonthForecast.simVerdict.level === 'danger' ? 'fa-circle-xmark text-red-400' : (sixMonthForecast.simVerdict.level === 'warn' ? 'fa-triangle-exclamation text-amber-400' : 'fa-circle-check text-emerald-400')"></i>
+                            <div class="space-y-0.5">
+                                <p class="font-bold" x-text="sixMonthForecast.simVerdict.title"></p>
+                                <p class="text-[11px] opacity-90" x-text="sixMonthForecast.simVerdict.detail"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cards Resumo dos Próximos 6 Meses -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Saldo Projetado em 6 Meses (Real)</p>
+                            <p class="text-lg font-extrabold mt-0.5" :class="sixMonthForecast.endBaseBalance >= 0 ? 'text-cyan-400' : 'text-red-400'" x-text="formatCurrency(sixMonthForecast.endBaseBalance)"></p>
+                            <p class="text-[11px] text-gray-500 mt-0.5" x-text="'Alívio gradual de parcelas: ' + formatCurrency(sixMonthForecast.parcelReliefTotal)"></p>
+                        </div>
+                        <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Saldo em 6 Meses (Com Simulação)</p>
+                            <p class="text-lg font-extrabold mt-0.5" :class="sixMonthForecast.endSimBalance >= 0 ? 'text-emerald-400' : 'text-red-400'" x-text="formatCurrency(sixMonthForecast.endSimBalance)"></p>
+                            <p class="text-[11px] text-gray-400 mt-0.5" x-text="'Diferença acumulada: ' + (sixMonthForecast.simDiffTotal >= 0 ? '+' : '') + formatCurrency(sixMonthForecast.simDiffTotal)"></p>
+                        </div>
+                        <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3.5">
+                            <p class="text-[11px] text-gray-400">Menor Caixa no Período (Gargalo)</p>
+                            <p class="text-lg font-extrabold mt-0.5" :class="sixMonthForecast.lowestMonth.simBalance >= 0 ? 'text-white' : 'text-red-400'" x-text="formatCurrency(sixMonthForecast.lowestMonth.simBalance)"></p>
+                            <p class="text-[11px] text-gray-400 mt-0.5" x-text="'Mês mais apertado: ' + sixMonthForecast.lowestMonth.label"></p>
+                        </div>
+                    </div>
+
+                    <!-- Tabela Detalhada Mês a Mês (6 Meses) -->
+                    <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-4 overflow-x-auto space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-white">Projeção de Caixa & Descomprometimento (6 Meses)</h3>
+                            <span class="text-[11px] text-gray-400">Clique no mês para abrir</span>
+                        </div>
+                        <table class="w-full text-left text-xs">
+                            <thead class="text-gray-400 border-b border-[#2c2c35]">
+                                <tr>
+                                    <th class="py-2 px-2">Mês</th>
+                                    <th class="py-2 px-2 text-right">Receitas</th>
+                                    <th class="py-2 px-2 text-right">Despesas</th>
+                                    <th class="py-2 px-2 text-right">Saldo Acum. Real</th>
+                                    <th class="py-2 px-2 text-right">Impacto Sim.</th>
+                                    <th class="py-2 px-2 text-right">Saldo Simulado</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#25252e]">
+                                <template x-for="m in sixMonthForecast.months" :key="m.offset">
+                                    <tr @click="selectedYear = m.year; selectedMonth = m.monthIdx; isAnnualView = false; switchTab('dashboard')" class="hover:bg-[#22222c] cursor-pointer">
+                                        <td class="py-2.5 px-2 font-semibold text-white">
+                                            <span x-text="m.label"></span>
+                                            <span x-show="m.offset === 0" class="ml-1 px-1.5 py-0.5 rounded bg-purple-600/30 text-purple-300 text-[9px]">Atual</span>
+                                        </td>
+                                        <td class="py-2.5 px-2 text-right text-emerald-400" x-text="formatCurrency(m.income)"></td>
+                                        <td class="py-2.5 px-2 text-right text-red-400" x-text="formatCurrency(m.expense)"></td>
+                                        <td class="py-2.5 px-2 text-right font-semibold" :class="m.baseBalance >= 0 ? 'text-cyan-300' : 'text-red-400'" x-text="formatCurrency(m.baseBalance)"></td>
+                                        <td class="py-2.5 px-2 text-right" :class="m.simDelta < 0 ? 'text-amber-300' : (m.simDelta > 0 ? 'text-emerald-300' : 'text-gray-500')" x-text="m.simDelta === 0 ? '—' : ((m.simDelta > 0 ? '+' : '') + formatCurrency(m.simDelta))"></td>
+                                        <td class="py-2.5 px-2 text-right font-bold" :class="m.simBalance >= 0 ? 'text-white' : 'text-red-400'" x-text="formatCurrency(m.simBalance)"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -1532,7 +1650,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.40 - 30/11/2026 15:21',
+                appVersion: 'V3.41 - 30/11/2026 15:39',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1599,6 +1717,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 dueModal: { open: false, title: '', items: [] },
                 deleteModal: { open: false, title: '', message: '', hasSeries: false, targetTx: null, isBulk: false },
 
+                simScenario: { mode: 'expense', label: '', amount: 0, installments: 1, startOffset: 0 },
                 newBudgetCat: '',
                 newBudgetLimit: '',
 
@@ -2378,6 +2497,139 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             .reduce((a, b) => a + (Number(b.amount) || 0), 0);
                         return { category, limit, spent, percent: limit > 0 ? Math.round((spent / limit) * 100) : 0 };
                     });
+                },
+
+                resetSimulator() {
+                    this.simScenario = { mode: 'expense', label: '', amount: 0, installments: 1, startOffset: 0 };
+                },
+
+                get sixMonthForecast() {
+                    const baseYear = this.selectedYear;
+                    const baseMonth = this.selectedMonth;
+                    const startCutoff = `${baseYear}-${String(baseMonth + 1).padStart(2, '0')}-01`;
+
+                    let runningBase = 0;
+                    this.transactions.forEach(t => {
+                        if (!t.date || t.date >= startCutoff) return;
+                        if (this.selectedOwner !== 'Todos' && t.owner !== this.selectedOwner && t.owner !== 'Casa') return;
+                        const amt = Number(t.amount) || 0;
+                        if (t.type === 'income') runningBase += amt;
+                        else if (t.type === 'expense') runningBase -= amt;
+                        else if (t.type === 'transfer') {
+                            if (t.fromAccount === 'Carteira') runningBase -= amt;
+                            else if (t.toAccount === 'Carteira') runningBase += amt;
+                        }
+                    });
+
+                    // Média de receitas cadastradas para projetar meses futuros sem lançamento manual ainda
+                    const currentMonthPrefix = `${baseYear}-${String(baseMonth + 1).padStart(2, '0')}`;
+                    const currentIncome = this.transactions
+                        .filter(t => t.type === 'income' && t.date && t.date.startsWith(currentMonthPrefix))
+                        .filter(t => this.selectedOwner === 'Todos' || t.owner === this.selectedOwner || t.owner === 'Casa')
+                        .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+
+                    const simAmt = Math.max(0, Number(this.simScenario.amount) || 0);
+                    const simParcels = this.simScenario.mode === 'expense'
+                        ? Math.max(1, Math.min(24, Number(this.simScenario.installments) || 1))
+                        : 6;
+                    const simMonthly = this.simScenario.mode === 'expense'
+                        ? (simParcels > 0 ? Math.round((simAmt / simParcels) * 100) / 100 : 0)
+                        : simAmt;
+                    const startOff = Math.max(0, Math.min(5, Number(this.simScenario.startOffset) || 0));
+
+                    let runningSim = runningBase;
+                    const months = [];
+
+                    for (let offset = 0; offset < 6; offset++) {
+                        const dt = new Date(baseYear, baseMonth + offset, 1);
+                        const y = dt.getFullYear();
+                        const mIdx = dt.getMonth();
+                        const prefix = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+
+                        let inc = 0, exp = 0, trans = 0;
+                        this.transactions.forEach(t => {
+                            if (!t.date || !t.date.startsWith(prefix)) return;
+                            if (this.selectedOwner !== 'Todos' && t.owner !== this.selectedOwner && t.owner !== 'Casa') return;
+                            const amt = Number(t.amount) || 0;
+                            if (t.type === 'income') inc += amt;
+                            else if (t.type === 'expense') exp += amt;
+                            else if (t.type === 'transfer') {
+                                if (t.fromAccount === 'Carteira') trans -= amt;
+                                else if (t.toAccount === 'Carteira') trans += amt;
+                            }
+                        });
+
+                        // Se mês futuro ainda não tem receita lançada, usa a receita base do mês atual como referência
+                        const projectedIncome = (offset > 0 && inc === 0) ? currentIncome : inc;
+
+                        let simDelta = 0;
+                        if (simAmt > 0 && offset >= startOff && offset < startOff + simParcels) {
+                            simDelta = this.simScenario.mode === 'expense' ? -simMonthly : simMonthly;
+                        }
+
+                        runningBase += (projectedIncome - exp + trans);
+                        runningSim += (projectedIncome - exp + trans + simDelta);
+
+                        months.push({
+                            offset,
+                            year: y,
+                            monthIdx: mIdx,
+                            label: `${this.monthShortNames[mIdx]}/${y}`,
+                            income: projectedIncome,
+                            expense: exp,
+                            baseBalance: runningBase,
+                            simDelta,
+                            simBalance: runningSim
+                        });
+                    }
+
+                    const endBaseBalance = months[months.length - 1]?.baseBalance || 0;
+                    const endSimBalance = months[months.length - 1]?.simBalance || 0;
+                    const parcelReliefTotal = Math.max(0, (months[0]?.expense || 0) - (months[months.length - 1]?.expense || 0));
+                    const lowestMonth = months.reduce((min, cur) => cur.simBalance < min.simBalance ? cur : min, months[0]);
+
+                    let simVerdict = { level: 'ok', title: '', detail: '' };
+                    if (simAmt > 0) {
+                        const negativeMonths = months.filter(m => m.simBalance < 0);
+                        const nameTxt = this.simScenario.label.trim() ? `"${this.simScenario.label.trim()}"` : 'esta simulação';
+                        if (this.simScenario.mode === 'expense') {
+                            if (negativeMonths.length > 0) {
+                                simVerdict = {
+                                    level: 'danger',
+                                    title: `Cuidado: ${nameTxt} deixa o caixa negativo em ${negativeMonths.length} mês(es)!`,
+                                    detail: `Impacto de ${this.formatCurrency(simMonthly)}/mês (${simParcels}x). O pior momento será em ${lowestMonth.label} (${this.formatCurrency(lowestMonth.simBalance)}). Considere aumentar o parcelamento ou aguardar o alívio de parcelas.`
+                                };
+                            } else if (lowestMonth.simBalance < 500) {
+                                simVerdict = {
+                                    level: 'warn',
+                                    title: `Atenção: ${nameTxt} cabe no orçamento, mas deixa margem apertada.`,
+                                    detail: `Impacto de ${this.formatCurrency(simMonthly)}/mês (${simParcels}x). O menor saldo projetado será ${this.formatCurrency(lowestMonth.simBalance)} em ${lowestMonth.label}.`
+                                };
+                            } else {
+                                simVerdict = {
+                                    level: 'ok',
+                                    title: `Aprovado: ${nameTxt} cabe com folga nos próximos 6 meses!`,
+                                    detail: `Parcela de ${this.formatCurrency(simMonthly)}/mês (${simParcels}x). Mesmo no mês mais apertado (${lowestMonth.label}), seu saldo projetado fica em ${this.formatCurrency(lowestMonth.simBalance)}.`
+                                };
+                            }
+                        } else {
+                            simVerdict = {
+                                level: 'ok',
+                                title: `Ganho acumulado de +${this.formatCurrency(endSimBalance - endBaseBalance)} em 6 meses!`,
+                                detail: `Com +${this.formatCurrency(simMonthly)}/mês a partir de ${months[startOff].label}, seu saldo final salta de ${this.formatCurrency(endBaseBalance)} para ${this.formatCurrency(endSimBalance)}.`
+                            };
+                        }
+                    }
+
+                    return {
+                        months,
+                        endBaseBalance,
+                        endSimBalance,
+                        simDiffTotal: endSimBalance - endBaseBalance,
+                        parcelReliefTotal,
+                        lowestMonth,
+                        simVerdict
+                    };
                 },
 
                 get annualSummaryRows() {
