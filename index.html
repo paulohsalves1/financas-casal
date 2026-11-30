@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.42 - 30/11/2026 15:54
+Versão Atual: V3.43 - 30/11/2026 16:20
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -1763,7 +1763,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.42 - 30/11/2026 15:54',
+                appVersion: 'V3.43 - 30/11/2026 16:20',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -3196,8 +3196,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 trns.forEach(block => {
                                     const dtM = block.match(/<DTPOSTED>(\d{4})(\d{2})(\d{2})/i);
                                     const amtM = block.match(/<TRNAMT>([-\d.]+)/i);
-                                    const memoM = block.match(/<MEMO>([^<
-]+)/i);
+                                    const memoM = block.match(/<MEMO>([^<\r\n]+)/i);
                                     if (dtM && amtM) {
                                         const amt = Math.abs(parseFloat(amtM[1]));
                                         const desc = (memoM ? memoM[1] : 'Compra Cartão').trim();
