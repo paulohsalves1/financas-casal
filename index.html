@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.37 - 29/11/2026 01:55
+Versão Atual: V3.38 - 30/11/2026 07:58
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -1429,7 +1429,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.37 - 29/11/2026 01:55',
+                appVersion: 'V3.38 - 30/11/2026 07:58',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1811,16 +1811,42 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get groupedDailyTransactions() {
+                    // Calcula o Saldo Previsto Final do Dia em ordem cronológica crescente
+                    // sobre todas as transações do período (sem distorção por filtros de busca/categoria)
+                    const allPeriodMap = {};
+                    this.basePeriodTransactions.forEach(t => {
+                        if (!allPeriodMap[t.date]) allPeriodMap[t.date] = [];
+                        allPeriodMap[t.date].push(t);
+                    });
+                    const allDatesAsc = Object.keys(allPeriodMap).sort();
+                    let running = this.priorAccumulatedBalances.priorProjected;
+                    const endOfDayBalanceByDate = {};
+
+                    allDatesAsc.forEach(date => {
+                        let dayNetAll = 0;
+                        allPeriodMap[date].forEach(t => {
+                            const amt = Number(t.amount) || 0;
+                            if (t.type === 'income') dayNetAll += amt;
+                            else if (t.type === 'expense') dayNetAll -= amt;
+                            else if (t.type === 'transfer') {
+                                if (t.fromAccount === 'Carteira') dayNetAll -= amt;
+                                else if (t.toAccount === 'Carteira') dayNetAll += amt;
+                            }
+                        });
+                        running += dayNetAll;
+                        endOfDayBalanceByDate[date] = running;
+                    });
+
+                    // Agrupa os itens filtrados para exibição e ordena da data mais recente para a mais antiga
                     const map = {};
                     this.monthFilteredTransactions.forEach(t => {
                         if (!map[t.date]) map[t.date] = [];
                         map[t.date].push(t);
                     });
-                    const dates = Object.keys(map).sort();
-                    let running = this.priorAccumulatedBalances.priorProjected;
+                    const datesDesc = Object.keys(map).sort((a, b) => b.localeCompare(a));
 
-                    return dates.map(date => {
-                        const items = map[date];
+                    return datesDesc.map(date => {
+                        const items = [...map[date]].reverse();
                         let dayNet = 0;
                         items.forEach(t => {
                             const amt = Number(t.amount) || 0;
@@ -1831,8 +1857,12 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 else if (t.toAccount === 'Carteira') dayNet += amt;
                             }
                         });
-                        running += dayNet;
-                        return { date, items, dayNet, endOfDayBalance: running };
+                        return {
+                            date,
+                            items,
+                            dayNet,
+                            endOfDayBalance: endOfDayBalanceByDate[date] ?? running
+                        };
                     });
                 },
 
