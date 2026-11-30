@@ -2523,9 +2523,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     const [y, m, d] = dateStr.split('-').map(Number);
                     const dt = new Date(y, m - 1, d);
                     const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-                    return `${days[dt.getDay()]}, ${String(d).padStart(2, '0')}`;
+                    const dayPart = `${days[dt.getDay()]}, ${String(d).padStart(2, '0')}`;
+                    return this.isAnnualView ? `${dayPart}/${String(m).padStart(2, '0')}` : dayPart;
                 },
-
+               
                 renderCharts() {
                     if (this.activeTab !== 'dashboard') return;
                     const expCanvas = document.getElementById('dashExpenseChart');
