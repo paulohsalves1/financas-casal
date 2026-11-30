@@ -1763,7 +1763,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.42 - 30/11/2026 15:54',
+                appVersion: 'V343 - 30/11/2026 16:11',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1876,6 +1876,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 dashIncChart: null,
 
                 initApp() {
+                    this.initOfflineSyncQueue();
                     this.setLocalZoom(this.localZoom, false);
                     this.loadLocalData();
                     this.initCloudSync();
@@ -1963,6 +1964,14 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 async pullFromCloud() {
+                    if (!navigator.onLine) {
+                        this.isOnline = false;
+                        this.cloudConnected = false;
+                        return;
+                    }
+                    if (this.pendingSyncCount > 0) {
+                        await this.flushSyncQueue();
+                    }
                     try {
                         const res = await fetch(`${this.firebaseUrl}/rooms/${this.roomCode}.json`);
                         if (!res.ok) return;
