@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.39 - 30/11/2026 14:23
+Versão Atual: V3.40 - 30/11/2026 15:21
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -351,6 +351,93 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     </div>
                     <div class="w-8 h-8 md:w-10 md:h-10 rounded-full bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-credit-card text-xs md:text-sm"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FAROL DE SAÚDE FINANCEIRA (ETAPAS 1 & 2: SALDO REALMENTE LIVRE + RITMO DE CONSUMO) -->
+            <section x-show="activeTab === 'dashboard' && !isAnnualView" class="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
+                <!-- Etapa 1: Saldo Realmente Livre (Comprometimento de Renda) -->
+                <div class="bg-[#1a1a20] border rounded-2xl p-4 space-y-2.5 transition"
+                     :class="incomeCommitment.level === 'danger' ? 'border-red-500/40' : (incomeCommitment.level === 'warn' ? 'border-amber-500/40' : 'border-emerald-500/30')">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-compass"
+                                   :class="incomeCommitment.level === 'danger' ? 'text-red-400' : (incomeCommitment.level === 'warn' ? 'text-amber-400' : 'text-emerald-400')"></i>
+                                <span>Saldo Realmente Livre (Mês)</span>
+                            </p>
+                            <p class="text-[11px] text-gray-400 mt-0.5">Receita prevista descontando parcelas de cartão e contas fixas/recorrentes</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0"
+                              :class="incomeCommitment.level === 'danger' ? 'bg-red-500/20 text-red-300' : (incomeCommitment.level === 'warn' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300')"
+                              x-text="incomeCommitment.committedPercent + '% engessado'"></span>
+                    </div>
+
+                    <div class="flex items-baseline justify-between gap-2 pt-0.5">
+                        <div>
+                            <p class="text-xl md:text-2xl font-extrabold"
+                               :class="incomeCommitment.freeBalance >= 0 ? 'text-emerald-400' : 'text-red-400'"
+                               x-text="formatCurrency(incomeCommitment.freeBalance)"></p>
+                            <p class="text-[11px] text-gray-400 mt-0.5">
+                                Comprometido fixo/cartão: <strong class="text-gray-200" x-text="formatCurrency(incomeCommitment.committedAmount)"></strong>
+                                <span x-show="incomeCommitment.remainingDaily > 0" class="text-gray-500"> • <span class="text-cyan-300 font-semibold" x-text="formatCurrency(incomeCommitment.remainingDaily)"></span>/dia livre</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="w-full h-2 bg-[#252530] rounded-full overflow-hidden">
+                        <div class="h-full rounded-full transition-all"
+                             :class="incomeCommitment.level === 'danger' ? 'bg-red-500' : (incomeCommitment.level === 'warn' ? 'bg-amber-400' : 'bg-emerald-400')"
+                             :style="'width:' + Math.min(100, incomeCommitment.committedPercent) + '%'"></div>
+                    </div>
+
+                    <p class="text-[11px] leading-snug"
+                       :class="incomeCommitment.level === 'danger' ? 'text-red-300' : (incomeCommitment.level === 'warn' ? 'text-amber-300' : 'text-gray-400')"
+                       x-text="incomeCommitment.advice"></p>
+                </div>
+
+                <!-- Etapa 2: Velocidade de Consumo (Burn Rate vs. Dia do Mês) -->
+                <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-white flex items-center gap-1.5">
+                                <i class="fa-solid fa-gauge-high text-purple-400"></i>
+                                <span>Velocidade de Consumo (Ritmo do Mês)</span>
+                            </p>
+                            <p class="text-[11px] text-gray-400 mt-0.5" x-text="'Referência: dia ' + monthProgressInfo.refDay + ' de ' + monthProgressInfo.daysInMonth + ' (' + monthProgressInfo.monthPercent + '% do mês)'"></p>
+                        </div>
+                        <button @click="switchTab('planning')" class="text-[11px] text-purple-400 hover:underline shrink-0">Metas</button>
+                    </div>
+
+                    <div x-show="burnRateCategories.length === 0" class="py-4 text-center text-xs text-gray-500 bg-[#121216] rounded-xl border border-[#2c2c35]">
+                        Defina metas por categoria em <button @click="switchTab('planning')" class="text-purple-400 underline">Planejamento & Metas</button> para acompanhar o ritmo diário e receber alertas ao lançar despesas.
+                    </div>
+
+                    <div x-show="burnRateCategories.length > 0" class="space-y-2 max-h-36 overflow-y-auto pr-1">
+                        <template x-for="item in burnRateCategories" :key="item.category">
+                            <div @click="navigateToCategoryTransactions('expense', item.category)" class="bg-[#121216] border border-[#2c2c35] hover:border-purple-500/40 rounded-xl p-2.5 cursor-pointer transition">
+                                <div class="flex items-center justify-between text-xs gap-2">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <span class="w-2 h-2 rounded-full shrink-0"
+                                              :class="item.status === 'over' || item.status === 'fast' ? 'bg-red-400' : (item.status === 'watch' ? 'bg-amber-400' : 'bg-emerald-400')"></span>
+                                        <span class="font-semibold text-white truncate" x-text="item.category"></span>
+                                    </div>
+                                    <span class="text-[11px] font-bold shrink-0"
+                                          :class="item.status === 'over' || item.status === 'fast' ? 'text-red-400' : (item.status === 'watch' ? 'text-amber-300' : 'text-emerald-400')"
+                                          x-text="item.spentPercent + '% usado (ideal ≤ ' + monthProgressInfo.monthPercent + '%)'"></span>
+                                </div>
+                                <div class="w-full h-1.5 bg-[#252530] rounded-full overflow-hidden mt-1.5 relative">
+                                    <div class="h-full rounded-full"
+                                         :class="item.status === 'over' || item.status === 'fast' ? 'bg-red-500' : (item.status === 'watch' ? 'bg-amber-400' : 'bg-emerald-400')"
+                                         :style="'width:' + Math.min(100, item.spentPercent) + '%'"></div>
+                                </div>
+                                <div class="flex justify-between text-[10px] text-gray-400 mt-1">
+                                    <span x-text="formatCurrency(item.spent) + ' de ' + formatCurrency(item.limit)"></span>
+                                    <span x-text="item.remaining > 0 ? ('Resta ' + formatCurrency(item.remaining) + ' (' + formatCurrency(item.dailyAllowance) + '/dia)') : ('Estourou em ' + formatCurrency(Math.abs(item.remaining)))"></span>
+                                </div>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </section>
@@ -1113,6 +1200,17 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     <button type="button" @click="form.amountExpr += '/'" class="py-1.5 rounded-lg bg-[#252530] text-white text-xs font-bold">&divide;</button>
                     <button type="button" @click="evaluateAmountExpr()" class="py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold">=</button>
                 </div>
+
+                <!-- Alerta Dinâmico de Velocidade de Consumo (Etapa 2) -->
+                <div x-show="liveLaunchBurnAlert" x-cloak class="mt-2.5 rounded-xl p-2.5 border text-xs flex items-start gap-2 transition"
+                     :class="liveLaunchBurnAlert?.level === 'danger' ? 'bg-red-500/15 border-red-500/40 text-red-200' : (liveLaunchBurnAlert?.level === 'warn' ? 'bg-amber-500/15 border-amber-500/40 text-amber-200' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200')">
+                    <i class="fa-solid mt-0.5 shrink-0"
+                       :class="liveLaunchBurnAlert?.level === 'danger' ? 'fa-triangle-exclamation text-red-400' : (liveLaunchBurnAlert?.level === 'warn' ? 'fa-gauge-high text-amber-400' : 'fa-circle-check text-emerald-400')"></i>
+                    <div class="space-y-0.5 leading-snug">
+                        <p class="font-bold" x-text="liveLaunchBurnAlert?.headline"></p>
+                        <p class="text-[11px] opacity-90" x-text="liveLaunchBurnAlert?.detail"></p>
+                    </div>
+                </div>
             </div>
 
             <!-- Descrição -->
@@ -1434,7 +1532,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.39 - 30/11/2026 14:23',
+                appVersion: 'V3.40 - 30/11/2026 15:21',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1829,8 +1927,6 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 get groupedDailyTransactions() {
-                    // Calcula o Saldo Previsto Final do Dia em ordem cronológica crescente
-                    // sobre todas as transações do período (sem distorção por filtros de busca/categoria)
                     const allPeriodMap = {};
                     this.basePeriodTransactions.forEach(t => {
                         if (!allPeriodMap[t.date]) allPeriodMap[t.date] = [];
@@ -1855,7 +1951,6 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         endOfDayBalanceByDate[date] = running;
                     });
 
-                    // Agrupa os itens filtrados para exibição e ordena da data mais recente para a mais antiga
                     const map = {};
                     this.monthFilteredTransactions.forEach(t => {
                         if (!map[t.date]) map[t.date] = [];
@@ -2092,6 +2187,170 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 get globalBudgetPercent() {
                     if (!this.globalBudgetLimit || this.globalBudgetLimit <= 0) return 0;
                     return Math.round((this.metrics.totalDespesas / this.globalBudgetLimit) * 100);
+                },
+
+                // ==================== ETAPA 1: SALDO REALMENTE LIVRE (COMPROMETIMENTO DE RENDA) ====================
+                get incomeCommitment() {
+                    const income = this.metrics.totalReceitas;
+                    let committed = 0;
+                    this.basePeriodTransactions.filter(t => t.type === 'expense').forEach(t => {
+                        const amt = Number(t.amount) || 0;
+                        const isCard = Boolean(t.cardId);
+                        const isSeries = Boolean(t.seriesId) || /\(\d+\/\d+\)/.test(t.description || '');
+                        if (isCard || isSeries) {
+                            committed += amt;
+                        }
+                    });
+
+                    const freeBalance = income - committed;
+                    const committedPercent = income > 0 ? Math.round((committed / income) * 100) : (committed > 0 ? 100 : 0);
+
+                    const now = new Date();
+                    const isCurrentMonth = (this.selectedYear === now.getFullYear() && this.selectedMonth === now.getMonth());
+                    const daysInMonth = new Date(this.selectedYear, this.selectedMonth + 1, 0).getDate();
+                    const remainingDays = isCurrentMonth ? Math.max(1, daysInMonth - now.getDate() + 1) : daysInMonth;
+                    const remainingDaily = freeBalance > 0 ? (freeBalance / remainingDays) : 0;
+
+                    let level = 'ok';
+                    let advice = 'Saúde financeira equilibrada: há boa margem livre para gastos variáveis e reservas.';
+                    if (income <= 0 && committed > 0) {
+                        level = 'danger';
+                        advice = 'Atenção: há despesas fixas/parcelas lançadas neste mês, mas nenhuma receita prevista cadastrada.';
+                    } else if (committedPercent > 80) {
+                        level = 'danger';
+                        advice = `Alerta vermelho: ${committedPercent}% da renda já está engessada antes dos gastos variáveis. Evite novos parcelamentos.`;
+                    } else if (committedPercent > 60) {
+                        level = 'warn';
+                        advice = `Atenção: ${committedPercent}% da renda comprometida. Controle mercado, combustível e lazer com cuidado.`;
+                    }
+
+                    return {
+                        committedAmount: committed,
+                        freeBalance,
+                        committedPercent,
+                        remainingDaily,
+                        level,
+                        advice
+                    };
+                },
+
+                // ==================== ETAPA 2: VELOCIDADE DE CONSUMO (BURN RATE) ====================
+                get monthProgressInfo() {
+                    const now = new Date();
+                    const daysInMonth = new Date(this.selectedYear, this.selectedMonth + 1, 0).getDate();
+                    let refDay = daysInMonth;
+                    if (this.selectedYear === now.getFullYear() && this.selectedMonth === now.getMonth()) {
+                        refDay = now.getDate();
+                    } else if (
+                        this.selectedYear > now.getFullYear() ||
+                        (this.selectedYear === now.getFullYear() && this.selectedMonth > now.getMonth())
+                    ) {
+                        refDay = 1;
+                    }
+                    const monthPercent = Math.max(1, Math.round((refDay / daysInMonth) * 100));
+                    const remainingDays = Math.max(1, daysInMonth - refDay + 1);
+                    return { refDay, daysInMonth, monthPercent, remainingDays };
+                },
+
+                get burnRateCategories() {
+                    const prog = this.monthProgressInfo;
+                    return this.categoryBudgetsStatus.map(b => {
+                        const spentPercent = b.percent;
+                        const remaining = b.limit - b.spent;
+                        const dailyAllowance = remaining > 0 ? (remaining / prog.remainingDays) : 0;
+                        let status = 'ok';
+                        if (spentPercent > 100) status = 'over';
+                        else if (spentPercent > prog.monthPercent + 12) status = 'fast';
+                        else if (spentPercent > prog.monthPercent) status = 'watch';
+                        return {
+                            ...b,
+                            spentPercent,
+                            remaining,
+                            dailyAllowance,
+                            status
+                        };
+                    }).sort((a, b) => (b.spentPercent - prog.monthPercent) - (a.spentPercent - prog.monthPercent));
+                },
+
+                parseAmountPreview(rawInput) {
+                    const raw = String(rawInput || '').replace(/,/g, '.').replace(/[^0-9+\-*/().]/g, '');
+                    if (!raw) return 0;
+                    try {
+                        const val = Function('"use strict";return (' + raw + ')')();
+                        if (isFinite(val) && val > 0) return Math.round(val * 100) / 100;
+                    } catch (e) {}
+                    const f = parseFloat(raw);
+                    return isFinite(f) && f > 0 ? f : 0;
+                },
+
+                get liveLaunchBurnAlert() {
+                    if (this.form.type !== 'expense' || !this.form.category) return null;
+                    const limit = Number(this.categoryBudgets[this.form.category] || 0);
+                    if (!limit || limit <= 0) return null;
+
+                    const inputVal = this.parseAmountPreview(this.form.amountExpr);
+                    if (inputVal <= 0) return null;
+
+                    const installments = (this.form.isCreditCard && Number(this.form.installments) > 1)
+                        ? Number(this.form.installments)
+                        : 1;
+                    const monthlyImpact = Math.round((inputVal / installments) * 100) / 100;
+
+                    const dateStr = this.form.date || new Date().toISOString().slice(0, 10);
+                    const [ty, tm, td] = dateStr.split('-').map(Number);
+                    let targetYear = ty;
+                    let targetMonthIdx = tm - 1;
+
+                    if (this.form.isCreditCard && this.form.cardId) {
+                        const card = this.cards.find(c => c.id === this.form.cardId);
+                        if (card && td > Number(card.closingDay)) {
+                            const nextDt = new Date(ty, tm, 1);
+                            targetYear = nextDt.getFullYear();
+                            targetMonthIdx = nextDt.getMonth();
+                        }
+                    }
+
+                    const prefix = `${targetYear}-${String(targetMonthIdx + 1).padStart(2, '0')}`;
+                    let currentSpent = this.transactions
+                        .filter(t => t.type === 'expense' && t.category === this.form.category && t.date && t.date.startsWith(prefix))
+                        .filter(t => !this.editingTx || t.id !== this.editingTx.id)
+                        .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
+                    const projectedSpent = currentSpent + monthlyImpact;
+                    const projectedPercent = Math.round((projectedSpent / limit) * 100);
+                    const remainingAfter = limit - projectedSpent;
+
+                    const now = new Date();
+                    const daysInMonth = new Date(targetYear, targetMonthIdx + 1, 0).getDate();
+                    let refDay = daysInMonth;
+                    if (targetYear === now.getFullYear() && targetMonthIdx === now.getMonth()) {
+                        refDay = now.getDate();
+                    } else if (targetYear > now.getFullYear() || (targetYear === now.getFullYear() && targetMonthIdx > now.getMonth())) {
+                        refDay = 1;
+                    }
+                    const expectedPercent = Math.max(1, Math.round((refDay / daysInMonth) * 100));
+                    const remainingDays = Math.max(1, daysInMonth - refDay + 1);
+                    const dailyAfter = remainingAfter > 0 ? (remainingAfter / remainingDays) : 0;
+
+                    let level = 'ok';
+                    let headline = `Dentro do ritmo: ${this.form.category} irá para ${projectedPercent}% da meta (dia ${refDay}/${daysInMonth}).`;
+                    if (projectedPercent > 100) {
+                        level = 'danger';
+                        headline = `Estouro de meta: ${this.form.category} chegará a ${projectedPercent}% (${this.formatCurrency(Math.abs(remainingAfter))} acima do teto)!`;
+                    } else if (projectedPercent > expectedPercent + 12) {
+                        level = 'danger';
+                        headline = `Ritmo muito acelerado: ${this.form.category} vai para ${projectedPercent}% já no dia ${refDay} (ideal ≤ ${expectedPercent}%).`;
+                    } else if (projectedPercent > expectedPercent) {
+                        level = 'warn';
+                        headline = `Atenção ao ritmo: ${this.form.category} vai para ${projectedPercent}% no dia ${refDay} (ideal ≤ ${expectedPercent}%).`;
+                    }
+
+                    const parcelNote = installments > 1 ? ` (parcela de ${this.formatCurrency(monthlyImpact)}/mês)` : '';
+                    const detail = remainingAfter > 0
+                        ? `Total acumulado: ${this.formatCurrency(projectedSpent)} de ${this.formatCurrency(limit)}${parcelNote}. Sobrarão ${this.formatCurrency(remainingAfter)} (${this.formatCurrency(dailyAfter)}/dia nos próximos ${remainingDays} dias).`
+                        : `Total acumulado: ${this.formatCurrency(projectedSpent)} de ${this.formatCurrency(limit)}${parcelNote}. Orçamento da categoria esgotado neste mês.`;
+
+                    return { level, headline, detail };
                 },
 
                 saveGlobalBudget() {
