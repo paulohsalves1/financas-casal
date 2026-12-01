@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.45 - 01/12/2026 15:18
+Versão Atual: V3.46 - 01/12/2026 15:57
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -1449,19 +1449,46 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
             </div>
 
             <!-- Recorrência (Novo Lançamento) -->
-            <div x-show="!editingTx && !form.isCreditCard" class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="block text-[11px] text-gray-400 mb-1">Repetir</label>
-                    <select x-model="form.recurrence" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
-                        <option value="none">Não repetir</option>
-                        <option value="monthly">Mensal</option>
-                        <option value="weekly">Semanal</option>
-                        <option value="daily">Diária</option>
-                    </select>
+            <div x-show="!editingTx && !form.isCreditCard" class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Repetir</label>
+                        <select x-model="form.recurrence" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                            <option value="none">Não repetir</option>
+                            <option value="monthly">Mensal</option>
+                            <option value="weekly">Semanal</option>
+                            <option value="daily">Diária</option>
+                        </select>
+                    </div>
+                    <div x-show="form.recurrence !== 'none'">
+                        <label class="block text-[11px] text-gray-400 mb-1">Duração</label>
+                        <select x-model="form.recurrenceEndMode" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                            <option value="indefinite">Sem fim (Contínuo)</option>
+                            <option value="count">Por quantidade</option>
+                            <option value="untilDate">Até data final</option>
+                        </select>
+                    </div>
                 </div>
-                <div x-show="form.recurrence !== 'none'">
-                    <label class="block text-[11px] text-gray-400 mb-1">Quantidade</label>
-                    <input type="number" min="2" max="60" x-model.number="form.repeatCount" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+
+                <div x-show="form.recurrence !== 'none' && form.recurrenceEndMode === 'count'" class="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Quantidade de vezes</label>
+                        <input type="number" min="2" max="120" x-model.number="form.repeatCount" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                    </div>
+                    <p class="text-[11px] text-gray-400 pt-4">Gera exatamente o número de ocorrências informado.</p>
+                </div>
+
+                <div x-show="form.recurrence !== 'none' && form.recurrenceEndMode === 'untilDate'" class="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                        <label class="block text-[11px] text-gray-400 mb-1">Data de término</label>
+                        <input type="date" x-model="form.recurrenceEndDate" :min="form.date" class="w-full bg-[#1a1a20] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                    </div>
+                    <p class="text-[11px] text-cyan-300 pt-4" x-text="recurrencePreviewSummary"></p>
+                </div>
+
+                <div x-show="form.recurrence !== 'none' && form.recurrenceEndMode === 'indefinite'" class="flex items-center gap-2 text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-2.5 py-2">
+                    <i class="fa-solid fa-infinity shrink-0"></i>
+                    <span>Lançamento contínuo (ideal para Salário): mantém automaticamente os próximos meses projetados sem exigir quantidade final.</span>
                 </div>
             </div>
 
@@ -1763,7 +1790,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.45 - 01/12/2026 15:18',
+                appVersion: 'V3.46 - 01/12/2026 15:57',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1812,7 +1839,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     category: 'Alimentação', owner: 'Casa', status: 'completed',
                     isCreditCard: false, cardId: '', installments: 1,
                     fromAccount: 'Carteira', toAccount: '',
-                    recurrence: 'none', repeatCount: 2
+                    recurrence: 'none', recurrenceEndMode: 'indefinite', repeatCount: 12, recurrenceEndDate: ''
                 },
 
                 cardModalOpen: false,
@@ -1878,6 +1905,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 initApp() {
                     this.setLocalZoom(this.localZoom, false);
                     this.loadLocalData();
+                    this.ensureContinuousRecurrences(false);
                     this.initOfflineSyncQueue();
                     this.initCloudSync();
                     this.$watch('activeTab', () => this.$nextTick(() => this.renderCharts()));
@@ -2119,6 +2147,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             this.lastUpdatedAt = data.updatedAt;
                             localStorage.setItem('financas_alves_updated_at', String(this.lastUpdatedAt));
                             this.saveAll(false);
+                            this.ensureContinuousRecurrences(false);
                         }
                     } catch (e) {
                         this.cloudConnected = false;
@@ -3055,7 +3084,13 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         fromAccount: 'Carteira',
                         toAccount: this.savingsAccounts[0]?.id || '',
                         recurrence: 'none',
-                        repeatCount: 2
+                        recurrenceEndMode: 'indefinite',
+                        repeatCount: 12,
+                        recurrenceEndDate: (() => {
+                            const d = new Date();
+                            d.setFullYear(d.getFullYear() + 1);
+                            return d.toISOString().slice(0, 10);
+                        })()
                     };
                     this.isModalOpen = true;
                     this.$nextTick(() => this.$refs.amountInput?.focus());
@@ -3123,6 +3158,120 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     this.$nextTick(() => this.$refs.amountInput?.focus());
                 },
 
+                buildRecurrenceStepDate(y, m, d, recurrence, stepIndex) {
+                    if (recurrence === 'monthly') {
+                        const targetMonth = (m - 1) + stepIndex;
+                        const targetYear = y + Math.floor(targetMonth / 12);
+                        const normMonth = ((targetMonth % 12) + 12) % 12;
+                        const maxDay = new Date(targetYear, normMonth + 1, 0).getDate();
+                        return new Date(targetYear, normMonth, Math.min(d, maxDay));
+                    }
+                    const dt = new Date(y, m - 1, d);
+                    if (recurrence === 'weekly') dt.setDate(dt.getDate() + stepIndex * 7);
+                    else if (recurrence === 'daily') dt.setDate(dt.getDate() + stepIndex);
+                    return dt;
+                },
+
+                formatLocalISO(dt) {
+                    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                },
+
+                computeRecurrenceDates(startDateStr, recurrence, endMode, repeatCount, endDateStr) {
+                    if (!startDateStr) return [];
+                    if (recurrence === 'none') return [startDateStr];
+                    const [y, m, d] = startDateStr.split('-').map(Number);
+                    const dates = [];
+
+                    if (endMode === 'untilDate' && endDateStr && endDateStr >= startDateStr) {
+                        const maxSafety = recurrence === 'daily' ? 730 : (recurrence === 'weekly' ? 260 : 120);
+                        for (let i = 0; i < maxSafety; i++) {
+                            const dt = this.buildRecurrenceStepDate(y, m, d, recurrence, i);
+                            const iso = this.formatLocalISO(dt);
+                            if (iso > endDateStr) break;
+                            dates.push(iso);
+                        }
+                        return dates.length > 0 ? dates : [startDateStr];
+                    }
+
+                    if (endMode === 'indefinite') {
+                        const horizonCount = recurrence === 'daily' ? 90 : (recurrence === 'weekly' ? 52 : 24);
+                        for (let i = 0; i < horizonCount; i++) {
+                            const dt = this.buildRecurrenceStepDate(y, m, d, recurrence, i);
+                            dates.push(this.formatLocalISO(dt));
+                        }
+                        return dates;
+                    }
+
+                    const count = Math.max(2, Math.min(120, Number(repeatCount) || 2));
+                    for (let i = 0; i < count; i++) {
+                        const dt = this.buildRecurrenceStepDate(y, m, d, recurrence, i);
+                        dates.push(this.formatLocalISO(dt));
+                    }
+                    return dates;
+                },
+
+                get recurrencePreviewSummary() {
+                    if (this.form.recurrence === 'none' || this.form.recurrenceEndMode !== 'untilDate') return '';
+                    const list = this.computeRecurrenceDates(
+                        this.form.date,
+                        this.form.recurrence,
+                        'untilDate',
+                        this.form.repeatCount,
+                        this.form.recurrenceEndDate
+                    );
+                    return list.length > 0
+                        ? `Serão gerados ${list.length} lançamento(s) até ${this.form.recurrenceEndDate.split('-').reverse().join('/')}.`
+                        : 'Escolha uma data igual ou posterior ao início.';
+                },
+
+                ensureContinuousRecurrences(persist = true) {
+                    const groups = {};
+                    this.transactions.forEach(t => {
+                        if (t.isContinuous && t.seriesId && t.date) {
+                            if (!groups[t.seriesId]) groups[t.seriesId] = [];
+                            groups[t.seriesId].push(t);
+                        }
+                    });
+                    const seriesIds = Object.keys(groups);
+                    if (seriesIds.length === 0) return;
+
+                    const horizon = new Date();
+                    horizon.setMonth(horizon.getMonth() + 24);
+                    const horizonISO = this.formatLocalISO(horizon);
+                    let addedAny = false;
+
+                    seriesIds.forEach(sid => {
+                        const list = groups[sid].sort((a, b) => a.date.localeCompare(b.date));
+                        const last = list[list.length - 1];
+                        const recType = last.recurrenceType || 'monthly';
+                        if (recType !== 'monthly') return;
+
+                        let [y, m, d] = last.date.split('-').map(Number);
+                        let step = 1;
+                        while (step <= 36) {
+                            const nextDt = this.buildRecurrenceStepDate(y, m, d, 'monthly', step);
+                            const nextISO = this.formatLocalISO(nextDt);
+                            if (nextISO > horizonISO) break;
+                            if (!list.some(item => item.date === nextISO)) {
+                                this.transactions.push({
+                                    ...last,
+                                    id: 'tx_' + Date.now() + '_' + sid + '_' + step,
+                                    date: nextISO,
+                                    status: 'pending'
+                                });
+                                addedAny = true;
+                            }
+                            step++;
+                        }
+                    });
+
+                    if (addedAny && persist) {
+                        this.saveAll(true);
+                    } else if (addedAny) {
+                        this.saveAll(false);
+                    }
+                },
+
                 saveTransaction() {
                     const amount = this.evaluateAmountExpr();
                     if (!amount || !this.form.description.trim() || !this.form.date) return;
@@ -3173,23 +3322,29 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             });
                         }
                     } else {
-                        const count = this.form.recurrence !== 'none' ? Math.max(2, Number(this.form.repeatCount) || 2) : 1;
+                        const datesList = this.computeRecurrenceDates(
+                            this.form.date,
+                            this.form.recurrence,
+                            this.form.recurrenceEndMode,
+                            this.form.repeatCount,
+                            this.form.recurrenceEndDate
+                        );
+                        const count = datesList.length;
+                        const isContinuous = this.form.recurrence !== 'none' && this.form.recurrenceEndMode === 'indefinite';
                         const seriesId = count > 1 ? 'ser_' + Date.now() : null;
-                        const [y, m, d] = this.form.date.split('-').map(Number);
 
-                        for (let i = 0; i < count; i++) {
-                            let dt = new Date(y, m - 1, d);
-                            if (this.form.recurrence === 'monthly') dt = new Date(y, m - 1 + i, d);
-                            else if (this.form.recurrence === 'weekly') dt.setDate(dt.getDate() + i * 7);
-                            else if (this.form.recurrence === 'daily') dt.setDate(dt.getDate() + i);
-
-                            const dateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                        datesList.forEach((dateStr, i) => {
+                            const descBase = this.form.description.trim();
+                            const descFinal = (count > 1 && !isContinuous) ? `${descBase} (${i + 1}/${count})` : descBase;
                             this.transactions.push({
                                 id: 'tx_' + Date.now() + '_' + i,
                                 seriesId,
+                                recurrenceType: this.form.recurrence !== 'none' ? this.form.recurrence : null,
+                                isContinuous,
+                                baseDescription: descBase,
                                 type: this.form.type,
                                 amount,
-                                description: count > 1 ? `${this.form.description.trim()} (${i + 1}/${count})` : this.form.description.trim(),
+                                description: descFinal,
                                 date: dateStr,
                                 category: this.form.category,
                                 owner: this.form.owner,
@@ -3198,7 +3353,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 fromAccount: this.form.fromAccount,
                                 toAccount: this.form.toAccount
                             });
-                        }
+                        });
                     }
 
                     this.isModalOpen = false;
