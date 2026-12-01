@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.43 - 30/11/2026 16:20
+Versão Atual: V3.45 - 01/12/2026 15:18
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -285,8 +285,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     </select>
 
                     <div :title="syncStatusText" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1e1e26] border border-[#2c2c35]">
-                        <span :class="cloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'" class="w-2 h-2 rounded-full"></span>
-                        <span class="hidden sm:inline text-[11px] text-gray-400" x-text="cloudConnected ? 'Sincronizado' : 'Local'"></span>
+                        <span :class="pendingSyncCount > 0 ? 'bg-amber-400 animate-bounce' : (cloudConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400')" class="w-2 h-2 rounded-full"></span>
+                        <span class="text-[11px] text-gray-300" x-text="pendingSyncCount > 0 ? ('Fila (' + pendingSyncCount + ')') : (cloudConnected ? 'Sincronizado' : (!isOnline ? 'Offline' : 'Local'))"></span>
                     </div>
                 </div>
             </div>
@@ -1196,7 +1196,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <h3 class="text-sm font-bold text-white flex items-center gap-2">
                             <i class="fa-solid fa-cloud text-emerald-400"></i> Sincronização em Tempo Real (Firebase)
                         </h3>
-                        <span class="text-xs px-2.5 py-0.5 rounded-full" :class="cloudConnected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'" x-text="cloudConnected ? 'Conectado' : 'Offline / Local'"></span>
+                        <span class="text-xs px-2.5 py-0.5 rounded-full" :class="pendingSyncCount > 0 ? 'bg-amber-500/20 text-amber-300' : (cloudConnected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400')" x-text="pendingSyncCount > 0 ? ('Fila: ' + pendingSyncCount + ' pendente(s)') : (cloudConnected ? 'Conectado' : 'Offline / Local')"></span>
                     </div>
                     <p class="text-xs text-gray-400">Os lançamentos, cartões, contas e metas são sincronizados automaticamente entre Paulo e Isabela.</p>
                     <button @click="forceCloudSync()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
@@ -1763,7 +1763,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.43 - 30/11/2026 16:20',
+                appVersion: 'V3.45 - 01/12/2026 15:18',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1878,6 +1878,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 initApp() {
                     this.setLocalZoom(this.localZoom, false);
                     this.loadLocalData();
+                    this.initOfflineSyncQueue();
                     this.initCloudSync();
                     this.$watch('activeTab', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('selectedMonth', () => this.$nextTick(() => this.renderCharts()));
@@ -1926,47 +1927,183 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     this.$nextTick(() => this.renderCharts());
                 },
 
+                // --- FILA DE SINCRONIZAÇÃO OFFLINE AO RECONECTAR ---
+                SYNC_QUEUE_KEY: 'financas_alves_sync_queue_v1',
+                isOnline: navigator.onLine,
+                pendingSyncCount: 0,
+                isFlushingQueue: false,
+
+                initOfflineSyncQueue() {
+                    this.isOnline = navigator.onLine;
+                    this.updateQueueCount();
+
+                    window.addEventListener('online', () => {
+                        this.isOnline = true;
+                        this.syncStatusText = 'Reconectado — enviando fila...';
+                        this.flushSyncQueue();
+                    });
+
+                    window.addEventListener('offline', () => {
+                        this.isOnline = false;
+                        this.cloudConnected = false;
+                        this.syncStatusText = 'Offline — alterações salvas na fila';
+                    });
+
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible' && navigator.onLine) {
+                            this.isOnline = true;
+                            this.flushSyncQueue();
+                        }
+                    });
+
+                    if (this.isOnline && this.pendingSyncCount > 0) {
+                        this.flushSyncQueue();
+                    }
+                },
+
+                getSyncQueue() {
+                    try {
+                        const raw = localStorage.getItem(this.SYNC_QUEUE_KEY);
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (e) {
+                        return [];
+                    }
+                },
+
+                saveSyncQueue(queue) {
+                    localStorage.setItem(this.SYNC_QUEUE_KEY, JSON.stringify(queue));
+                    this.updateQueueCount();
+                },
+
+                updateQueueCount() {
+                    this.pendingSyncCount = this.getSyncQueue().length;
+                },
+
+                buildCloudPayload(overridePayload = null) {
+                    const updatedAt = Number(overridePayload?.updatedAt || this.lastUpdatedAt || Date.now());
+                    return {
+                        items: Array.isArray(overridePayload?.items) ? overridePayload.items : (this.transactions || []),
+                        cards: Array.isArray(overridePayload?.cards) ? overridePayload.cards : (this.cards || []),
+                        accounts: Array.isArray(overridePayload?.accounts) ? overridePayload.accounts : (this.savingsAccounts || []),
+                        categories: Array.isArray(overridePayload?.categories) ? overridePayload.categories : (this.customCategories || []),
+                        globalBudget: overridePayload?.globalBudget !== undefined ? Number(overridePayload.globalBudget) : (Number(this.globalBudgetLimit) || 0),
+                        categoryBudgets: overridePayload?.categoryBudgets || this.categoryBudgets || {},
+                        favorites: Array.isArray(overridePayload?.favorites) ? overridePayload.favorites : (this.quickFavorites || []),
+                        updatedAt
+                    };
+                },
+
+                enqueueCloudSync(payload = null) {
+                    const normalized = this.buildCloudPayload(payload);
+                    const queue = this.getSyncQueue();
+                    queue.push({
+                        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                        queuedAt: Date.now(),
+                        payload: normalized
+                    });
+                    this.saveSyncQueue(queue);
+                    this.cloudConnected = false;
+                    this.syncStatusText = `Offline — ${this.pendingSyncCount} alteração(ões) na fila`;
+                },
+
+                async sendPayloadToFirebase(payload) {
+                    const baseUrl = String(this.firebaseUrl || '').replace(/\/+$/, '');
+                    const endpoint = `${baseUrl}/rooms/${encodeURIComponent(this.roomCode)}.json`;
+                    const normalized = this.buildCloudPayload(payload);
+
+                    const res = await fetch(endpoint, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(normalized)
+                    });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                    return true;
+                },
+
+                async flushSyncQueue() {
+                    if (this.isFlushingQueue || !navigator.onLine) return;
+                    const queue = this.getSyncQueue();
+                    if (!queue.length) {
+                        this.updateQueueCount();
+                        return;
+                    }
+
+                    this.isFlushingQueue = true;
+                    try {
+                        const latestEntry = queue[queue.length - 1];
+                        const localTs = Number(localStorage.getItem('financas_alves_updated_at') || this.lastUpdatedAt || 0);
+                        const candidate = this.buildCloudPayload(latestEntry.payload);
+                        const payloadToSend = localTs > (candidate.updatedAt || 0)
+                            ? this.buildCloudPayload({ updatedAt: localTs })
+                            : candidate;
+
+                        await this.sendPayloadToFirebase(payloadToSend);
+                        this.saveSyncQueue([]);
+                        this.isOnline = true;
+                        this.cloudConnected = true;
+                        this.initialCloudSynced = true;
+                        this.syncStatusText = 'Sincronizado com Firebase';
+                    } catch (e) {
+                        this.isOnline = false;
+                        this.cloudConnected = false;
+                        this.syncStatusText = `Aguardando rede (${this.pendingSyncCount} na fila)`;
+                    } finally {
+                        this.isFlushingQueue = false;
+                        this.updateQueueCount();
+                    }
+                },
+
                 async initCloudSync() {
                     await this.pullFromCloud();
                     setInterval(() => this.pullFromCloud(), 10000);
                 },
 
                 async pushToCloud(forceOverride = false) {
+                    const payload = this.buildCloudPayload();
+
+                    if (!navigator.onLine) {
+                        this.isOnline = false;
+                        this.enqueueCloudSync(payload);
+                        return;
+                    }
+
                     if (!this.initialCloudSynced && !forceOverride) {
                         await this.pullFromCloud();
                     }
+
                     try {
-                        const payload = {
-                            items: this.transactions,
-                            cards: this.cards,
-                            accounts: this.savingsAccounts,
-                            categories: this.customCategories,
-                            globalBudget: this.globalBudgetLimit,
-                            categoryBudgets: this.categoryBudgets,
-                            favorites: this.quickFavorites,
-                            updatedAt: this.lastUpdatedAt
-                        };
-                        const res = await fetch(`${this.firebaseUrl}/rooms/${this.roomCode}.json`, {
-                            method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(payload)
-                        });
-                        if (res.ok) {
-                            this.cloudConnected = true;
-                            this.initialCloudSynced = true;
-                            this.syncStatusText = 'Sincronizado com Firebase';
+                        await this.sendPayloadToFirebase(payload);
+                        this.isOnline = true;
+                        this.cloudConnected = true;
+                        this.initialCloudSynced = true;
+                        this.syncStatusText = 'Sincronizado com Firebase';
+                        if (this.pendingSyncCount > 0) {
+                            await this.flushSyncQueue();
                         }
                     } catch (e) {
-                        this.cloudConnected = false;
-                        this.syncStatusText = 'Modo Local';
+                        this.isOnline = false;
+                        this.enqueueCloudSync(payload);
                     }
                 },
 
                 async pullFromCloud() {
+                    if (!navigator.onLine) {
+                        this.isOnline = false;
+                        this.cloudConnected = false;
+                        return;
+                    }
+                    if (this.pendingSyncCount > 0) {
+                        await this.flushSyncQueue();
+                    }
                     try {
-                        const res = await fetch(`${this.firebaseUrl}/rooms/${this.roomCode}.json`);
+                        const baseUrl = String(this.firebaseUrl || '').replace(/\/+$/, '');
+                        const res = await fetch(`${baseUrl}/rooms/${encodeURIComponent(this.roomCode)}.json`);
                         if (!res.ok) return;
                         const data = await res.json();
+                        this.isOnline = true;
                         this.cloudConnected = true;
                         this.initialCloudSynced = true;
                         this.syncStatusText = 'Sincronizado com Firebase';
@@ -1989,7 +2126,14 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 forceCloudSync() {
-                    this.pullFromCloud().then(() => this.pushToCloud());
+                    if (!navigator.onLine) {
+                        this.isOnline = false;
+                        this.syncStatusText = `Offline (${this.pendingSyncCount} na fila)`;
+                        return;
+                    }
+                    this.flushSyncQueue()
+                        .then(() => this.pullFromCloud())
+                        .then(() => this.pushToCloud(true));
                 },
 
                 get tabTitle() {
