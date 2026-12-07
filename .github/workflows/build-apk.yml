@@ -1,4 +1,4 @@
-name: Gerar APK Android (TWA)
+name: Gerar APK Android (Capacitor)
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ on:
         default: '1.0.0'
 
 jobs:
-  build-apk:
+  build-capacitor-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -26,21 +26,35 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Node.js
+      - name: Configurar Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Aceitar licenças do Android SDK nativo
+      - name: Instalar dependências e preparar pasta www
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
-          mkdir -p "$SDK_ROOT/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK_ROOT/licenses/android-sdk-license"
-          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+          npm install
+          npm run prepare-web
 
-      - name: Gerar Keystore de Assinatura
+      - name: Gerar projeto Android nativo com Capacitor
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Configurar ícones e versão do Android
+        run: |
+          # Aplica o icon-512.png nos mipmaps do Android
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$dir"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+          done
+          # Atualiza versionCode e versionName no build.gradle
+          sed -i "s/versionCode 1/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
+
+      - name: Gerar Keystore e Compilar APK Assinado
         run: |
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
             echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
@@ -54,73 +68,25 @@ jobs:
               -storepass "FinancasAlves2026" \
               -keypass "FinancasAlves2026" \
               -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
-            echo "=== NOVA KEYSTORE GERADA ==="
-            base64 -w 0 android.keystore
-            echo ""
           fi
 
-      - name: Exibir SHA-256 para o assetlinks.json
-        run: |
-          keytool -list -v -keystore android.keystore -alias financas -storepass "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" | grep "SHA256:"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
 
-      - name: Configurar e Compilar APK com Bubblewrap
-        run: |
-          npm install -g @bubblewrap/cli
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          mkdir -p ~/.bubblewrap
-          cat << EOF > ~/.bubblewrap/config.json
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$SDK_ROOT"
-          }
-          EOF
-
-          mkdir -p twa-project && cd twa-project
-          cat << 'EOF' > twa-manifest.json
-          {
-            "packageId": "br.com.paulohsalves.financas",
-            "host": "paulohsalves1.github.io",
-            "name": "Finanças Alves",
-            "launcherName": "Finanças Alves",
-            "display": "standalone",
-            "themeColor": "#121216",
-            "navigationColor": "#121216",
-            "navigationColorDark": "#121216",
-            "navigationDividerColor": "#121216",
-            "navigationDividerColorDark": "#121216",
-            "backgroundColor": "#121216",
-            "enableNotifications": true,
-            "startUrl": "/financas-casal/",
-            "iconUrl": "https://paulohsalves1.github.io/financas-casal/icon-512.png",
-            "maskableIconUrl": "https://paulohsalves1.github.io/financas-casal/icon-512.png",
-            "splashScreenFadeOutDuration": 300,
-            "signingKey": {
-              "path": "../android.keystore",
-              "alias": "financas"
-            },
-            "appVersionName": "${{ github.event.inputs.version_name }}",
-            "appVersionCode": ${{ github.event.inputs.version_code }},
-            "shortcuts": [],
-            "generatorApp": "bubblewrap-cli",
-            "webManifestUrl": "https://paulohsalves1.github.io/financas-casal/manifest.webmanifest",
-            "fallbackType": "customtabs",
-            "features": {},
-            "alphaDependencies": {
-              "enabled": false
-            },
-            "enableSiteSettingsShortcut": true,
-            "isChromeOSOnly": false,
-            "isMetaQuest": false,
-            "fullScopeUrl": "https://paulohsalves1.github.io/financas-casal/",
-            "minSdkVersion": 21,
-            "orientation": "portrait"
-          }
-          EOF
-          yes "" | bubblewrap update --manifest twa-manifest.json
-          echo "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" | bubblewrap build --skipPwaValidation
+          # Alinha e assina o APK gerado
+          BUILD_TOOLS=$(ls -d ${ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ../android.keystore \
+            --ks-key-alias financas \
+            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
+            --key-pass pass:"${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
+            --out ../Financas-Alves-Capacitor.apk \
+            app-release-aligned.apk
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
         with:
-          name: Financas-Alves-APK
-          path: twa-project/app-release-signed.apk
+          name: Financas-Alves-Capacitor-APK
+          path: Financas-Alves-Capacitor.apk
