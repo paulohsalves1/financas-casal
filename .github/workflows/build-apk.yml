@@ -36,7 +36,9 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          mkdir -p "$SDK_ROOT/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK_ROOT/licenses/android-sdk-license"
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" > "$SDK_ROOT/licenses/android-sdk-preview-license"
 
       - name: Gerar Keystore de Assinatura
         run: |
@@ -64,6 +66,15 @@ jobs:
       - name: Configurar e Compilar APK com Bubblewrap
         run: |
           npm install -g @bubblewrap/cli
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p ~/.bubblewrap
+          cat << EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$SDK_ROOT"
+          }
+          EOF
+
           mkdir -p twa-project && cd twa-project
           cat << 'EOF' > twa-manifest.json
           {
@@ -105,7 +116,7 @@ jobs:
             "orientation": "portrait"
           }
           EOF
-          yes "" | bubblewrap update --manifest twa-manifest.json || bubblewrap init --manifest https://paulohsalves1.github.io/financas-casal/manifest.webmanifest
+          yes "" | bubblewrap update --manifest twa-manifest.json
           echo "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" | bubblewrap build --skipPwaValidation
 
       - name: Disponibilizar APK para Download
