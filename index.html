@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.48 - 07/12/2026 15:54
+Versão Atual: V3.49 - 07/12/2026 17:00
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -412,6 +412,79 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         </div>
                         <span class="text-[11px] text-cyan-300 font-semibold">Ver <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
                     </div>
+                </div>
+
+                <!-- ==================== ETAPA 4: ACERTO DE CONTAS DO CASAL (PAULO × ISABELA) ==================== -->
+                <section x-show="!isAnnualView && coupleSettlement.hasData" class="bg-[#1a1a20] border border-purple-500/35 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-scale-balanced text-purple-400"></i>
+                                <span>Acerto de Contas do Casal (Paulo × Isabela)</span>
+                            </h3>
+                            <p class="text-[11px] text-gray-400 mt-0.5">
+                                Despesas compartilhadas (<strong>Casa</strong>) pagas por cada um no período selecionado
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-[#121216] p-1 rounded-xl border border-[#2c2c35]">
+                            <button type="button" @click="coupleSplitMode = 'equal'; saveAll()" :class="coupleSplitMode === 'equal' ? 'bg-purple-600 text-white font-bold' : 'text-gray-400 hover:text-white'" class="px-2.5 py-1 rounded-lg text-[11px] transition">
+                                50% / 50%
+                            </button>
+                            <button type="button" @click="coupleSplitMode = 'proportional'; saveAll()" :class="coupleSplitMode === 'proportional' ? 'bg-purple-600 text-white font-bold' : 'text-gray-400 hover:text-white'" class="px-2.5 py-1 rounded-lg text-[11px] transition">
+                                Proporcional à Renda
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] text-gray-400">Paulo pagou (Casa)</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 font-semibold" x-text="'Cota: ' + coupleSettlement.pauloSharePct + '%'"></span>
+                            </div>
+                            <p class="text-base font-bold text-white mt-1" x-text="formatCurrency(coupleSettlement.pauloPaid)"></p>
+                            <p class="text-[10px] text-gray-500 mt-0.5" x-text="'Deveria arcar com ' + formatCurrency(coupleSettlement.pauloExpected)"></p>
+                        </div>
+
+                        <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] text-gray-400">Isabela pagou (Casa)</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-300 font-semibold" x-text="'Cota: ' + coupleSettlement.isabelaSharePct + '%'"></span>
+                            </div>
+                            <p class="text-base font-bold text-white mt-1" x-text="formatCurrency(coupleSettlement.isabelaPaid)"></p>
+                            <p class="text-[10px] text-gray-500 mt-0.5" x-text="'Deveria arcar com ' + formatCurrency(coupleSettlement.isabelaExpected)"></p>
+                        </div>
+
+                        <div class="bg-purple-950/30 border border-purple-500/40 rounded-xl p-3 flex flex-col justify-between">
+                            <div>
+                                <p class="text-[11px] text-purple-300 font-semibold">Resultado do Acerto</p>
+                                <p class="text-xs font-bold text-white mt-1 leading-snug" x-text="coupleSettlement.verdictText"></p>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between gap-2">
+                                <span class="text-[10px] text-gray-400" x-text="'Total Casa: ' + formatCurrency(coupleSettlement.totalShared)"></span>
+                                <button x-show="coupleSettlement.transferAmount >= 0.5" type="button" @click="registerCoupleSettlement()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition shrink-0">
+                                    Quitar Acerto
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Barra Rápida: Fechamento Mensal Consolidado (Etapa 5) -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-[#1a1a20] border border-[#2c2c35] rounded-2xl px-4 py-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-file-invoice-dollar text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-white">Fechamento Mensal Consolidado</p>
+                            <p class="text-[11px] text-gray-400">Resumo pronto para compartilhar no WhatsApp ou salvar</p>
+                        </div>
+                    </div>
+                    <button type="button" @click="openMonthlyClosingModal()" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Gerar Fechamento do Mês</span>
+                    </button>
                 </div>
 
                 <!-- Gráficos de Categorias (Despesas e Receitas) -->
@@ -1085,6 +1158,43 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         </div>
                     </template>
                 </div>
+
+                <!-- ==================== ETAPA 5: REGRAS DE CATEGORIZAÇÃO AUTOMÁTICA ==================== -->
+                <div class="bg-[#1a1a20] border border-purple-500/35 rounded-2xl p-4 space-y-3 mt-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-robot text-purple-400"></i>
+                            <span>Regras de Categorização Automática (ao digitar)</span>
+                        </h3>
+                        <p class="text-xs text-gray-400 mt-0.5">
+                            Sempre que a descrição do lançamento contiver a palavra-chave abaixo, a categoria será selecionada automaticamente.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" x-model="newAutoRuleKeyword" placeholder="Palavra-chave (ex: Roldão, Shell, Uber)" class="bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                        <select x-model="newAutoRuleCategory" class="bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+                            <option value="">Selecione a categoria...</option>
+                            <template x-for="cat in allCategoryNames" :key="cat">
+                                <option :value="cat" x-text="cat"></option>
+                            </template>
+                        </select>
+                        <button type="button" @click="addAutoCategoryRule()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+                            + Adicionar Regra
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <template x-for="rule in allAutoCategoryRules" :key="rule.keyword">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#121216] border border-[#2c2c35] text-xs">
+                                <strong class="text-purple-300" x-text="rule.keyword"></strong>
+                                <i class="fa-solid fa-arrow-right text-[10px] text-gray-500"></i>
+                                <span class="text-gray-200 font-medium" x-text="rule.category"></span>
+                                <button x-show="rule.isCustom" type="button" @click="removeAutoCategoryRule(rule.keyword)" class="ml-1 text-gray-500 hover:text-red-400">&times;</button>
+                            </span>
+                        </template>
+                    </div>
+                </div>
             </div>
 
             <!-- ==================== ABA 8: CONFIGURAÇÕES (COM ZOOM LOCAL!) ==================== -->
@@ -1275,7 +1385,11 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     <label class="text-[11px] text-gray-400">Descrição</label>
                     <button type="button" @click="saveAsFavorite()" class="text-[11px] text-purple-400 hover:underline">+ Salvar favorito</button>
                 </div>
-                <input type="text" x-model="form.description" placeholder="Ex: Supermercado, Salário..." class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3.5 py-2.5 text-sm text-white">
+                <input type="text" x-model="form.description" @input="onDescriptionInputAutoCategorize()" placeholder="Ex: Supermercado, Salário, Posto..." class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3.5 py-2.5 text-sm text-white">
+                <p x-show="autoCategorizedNotice" x-cloak class="text-[11px] text-purple-300 mt-1 flex items-center gap-1">
+                    <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                    <span x-text="autoCategorizedNotice"></span>
+                </p>
             </div>
 
             <!-- Data e Categoria -->
@@ -1297,11 +1411,11 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
             <!-- Responsável e Status -->
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-[11px] text-gray-400 mb-1">Responsável</label>
+                    <label class="block text-[11px] text-gray-400 mb-1">Responsável / Divisão</label>
                     <select x-model="form.owner" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
                         <option value="Casa">Casa (Compartilhado)</option>
-                        <option value="Paulo">Paulo</option>
-                        <option value="Isabela">Isabela</option>
+                        <option value="Paulo">Paulo (Individual)</option>
+                        <option value="Isabela">Isabela (Individual)</option>
                     </select>
                 </div>
                 <div>
@@ -1311,6 +1425,19 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <option value="pending">Pendente</option>
                     </select>
                 </div>
+            </div>
+
+            <!-- Quem pagou a despesa compartilhada (Etapa 4: Acerto do Casal) -->
+            <div x-show="form.type === 'expense' && form.owner === 'Casa'" class="bg-purple-950/25 border border-purple-500/35 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <label class="text-xs text-purple-200 font-medium flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-check text-purple-400"></i>
+                    <span>Quem pagou esta conta da Casa?</span>
+                </label>
+                <select x-model="form.paidBy" class="bg-[#121216] border border-[#2c2c35] rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold">
+                    <option value="">Detectar pelo cartão / 50-50</option>
+                    <option value="Paulo">Paulo</option>
+                    <option value="Isabela">Isabela</option>
+                </select>
             </div>
 
             <!-- Opção Despesa Fixa Essencial (se Despesa fora do cartão) -->
@@ -1702,6 +1829,68 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
         </div>
     </div>
 
+    <!-- ==================== MODAL: FECHAMENTO MENSAL CONSOLIDADO (ETAPA 5) ==================== -->
+    <div x-show="monthlyClosingModal.open" x-cloak class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div @click.away="monthlyClosingModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-lg rounded-2xl p-5 max-h-[90vh] overflow-y-auto space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-file-invoice-dollar text-cyan-400"></i>
+                    <span x-text="'Fechamento Consolidado — ' + formattedSelectedMonth"></span>
+                </h3>
+                <button @click="monthlyClosingModal.open = false" class="w-8 h-8 rounded-full bg-[#252530] text-gray-400 hover:text-white">&times;</button>
+            </div>
+
+            <!-- Resumo Visual -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-2.5">
+                    <p class="text-[10px] text-gray-400">Receitas</p>
+                    <p class="text-xs font-bold text-emerald-400 mt-0.5" x-text="formatCurrency(metrics.totalReceitas)"></p>
+                </div>
+                <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-2.5">
+                    <p class="text-[10px] text-gray-400">Despesas</p>
+                    <p class="text-xs font-bold text-red-400 mt-0.5" x-text="formatCurrency(metrics.totalDespesas)"></p>
+                </div>
+                <div class="bg-[#121216] border border-[#2c2c35] rounded-xl p-2.5">
+                    <p class="text-[10px] text-gray-400">Balanço Mês</p>
+                    <p class="text-xs font-bold mt-0.5" :class="(metrics.totalReceitas - metrics.totalDespesas) >= 0 ? 'text-cyan-400' : 'text-red-400'" x-text="formatCurrency(metrics.totalReceitas - metrics.totalDespesas)"></p>
+                </div>
+            </div>
+
+            <!-- Status das Metas -->
+            <div x-show="categoryBudgetsStatus.length > 0" class="bg-[#121216] border border-[#2c2c35] rounded-xl p-3 space-y-1.5">
+                <p class="text-xs font-bold text-white">Desempenho nas Metas por Categoria</p>
+                <template x-for="b in categoryBudgetsStatus" :key="b.category">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-gray-300" x-text="b.category"></span>
+                        <span :class="b.percent > 100 ? 'text-red-400 font-bold' : 'text-emerald-400 font-semibold'"
+                              x-text="(b.percent > 100 ? 'Estourou (' : 'Dentro (') + b.percent + '% • ' + formatCurrency(b.spent) + ')'"></span>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Acerto do Casal no Fechamento -->
+            <div x-show="coupleSettlement.hasData" class="bg-purple-950/25 border border-purple-500/35 rounded-xl p-3 text-xs space-y-1">
+                <p class="font-bold text-purple-200">Acerto de Contas do Casal</p>
+                <p class="text-gray-300" x-text="'Paulo pagou ' + formatCurrency(coupleSettlement.pauloPaid) + ' • Isabela pagou ' + formatCurrency(coupleSettlement.isabelaPaid)"></p>
+                <p class="font-bold text-white" x-text="coupleSettlement.verdictText"></p>
+            </div>
+
+            <!-- Texto Pronto para WhatsApp -->
+            <div>
+                <label class="block text-[11px] text-gray-400 mb-1">Resumo formatado para copiar / enviar no WhatsApp:</label>
+                <textarea readonly rows="7" x-model="monthlyClosingModal.summaryText" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl p-3 text-[11px] text-gray-200 font-mono leading-relaxed"></textarea>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" @click="monthlyClosingModal.open = false" class="px-4 py-2 rounded-xl bg-[#252530] text-xs text-gray-300">Fechar</button>
+                <button type="button" @click="copyMonthlyClosingText()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5">
+                    <i class="fa-solid" :class="monthlyClosingModal.copied ? 'fa-check' : 'fa-copy'"></i>
+                    <span x-text="monthlyClosingModal.copied ? 'Copiado!' : 'Copiar para WhatsApp'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: CONFIRMAÇÃO DE EXCLUSÃO ==================== -->
     <div x-show="deleteModal.open" x-cloak class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
         <div @click.away="deleteModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-sm rounded-2xl p-5 space-y-3">
@@ -1723,7 +1912,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.48 - 07/12/2026 15:54',
+                appVersion: 'V3.49 - 07/12/2026 17:00',
                 activeTab: 'dashboard',
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
@@ -1754,6 +1943,12 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 globalBudgetInput: 0,
                 categoryBudgets: {},
                 quickFavorites: [],
+                coupleSplitMode: 'equal',
+                customCategoryRules: [],
+                newAutoRuleKeyword: '',
+                newAutoRuleCategory: '',
+                autoCategorizedNotice: '',
+                monthlyClosingModal: { open: false, summaryText: '', copied: false },
 
                 // Filtros Transações
                 searchQuery: '',
@@ -1869,6 +2064,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         this.globalBudgetInput = this.globalBudgetLimit;
                         this.categoryBudgets = JSON.parse(localStorage.getItem('financas_alves_cat_budgets') || '{}');
                         this.quickFavorites = JSON.parse(localStorage.getItem('financas_alves_favorites') || '[]');
+                        this.customCategoryRules = JSON.parse(localStorage.getItem('financas_alves_cat_rules') || '[]');
+                        this.coupleSplitMode = localStorage.getItem('financas_alves_couple_split') || 'equal';
                     } catch (e) {}
                 },
 
@@ -1880,6 +2077,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     localStorage.setItem('financas_alves_global_budget', String(this.globalBudgetLimit));
                     localStorage.setItem('financas_alves_cat_budgets', JSON.stringify(this.categoryBudgets));
                     localStorage.setItem('financas_alves_favorites', JSON.stringify(this.quickFavorites));
+                    localStorage.setItem('financas_alves_cat_rules', JSON.stringify(this.customCategoryRules));
+                    localStorage.setItem('financas_alves_couple_split', this.coupleSplitMode || 'equal');
                     if (pushCloud) {
                         this.lastUpdatedAt = Date.now();
                         localStorage.setItem('financas_alves_updated_at', String(this.lastUpdatedAt));
@@ -1951,6 +2150,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         globalBudget: overridePayload?.globalBudget !== undefined ? Number(overridePayload.globalBudget) : (Number(this.globalBudgetLimit) || 0),
                         categoryBudgets: overridePayload?.categoryBudgets || this.categoryBudgets || {},
                         favorites: Array.isArray(overridePayload?.favorites) ? overridePayload.favorites : (this.quickFavorites || []),
+                        categoryRules: Array.isArray(overridePayload?.categoryRules) ? overridePayload.categoryRules : (this.customCategoryRules || []),
+                        coupleSplitMode: overridePayload?.coupleSplitMode || this.coupleSplitMode || 'equal',
                         updatedAt
                     };
                 },
@@ -2077,6 +2278,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             this.globalBudgetInput = this.globalBudgetLimit;
                             this.categoryBudgets = data.categoryBudgets || {};
                             this.quickFavorites = Array.isArray(data.favorites) ? data.favorites : [];
+                            if (Array.isArray(data.categoryRules)) this.customCategoryRules = data.categoryRules;
+                            if (data.coupleSplitMode) this.coupleSplitMode = data.coupleSplitMode;
                             this.lastUpdatedAt = data.updatedAt;
                             localStorage.setItem('financas_alves_updated_at', String(this.lastUpdatedAt));
                             this.saveAll(false);
@@ -2974,6 +3177,217 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     return this.allCategoriesDetailed.find(c => c.name === name) || { name, color: '#8b5cf6', icon: 'fa-tag' };
                 },
 
+                // ==================== ETAPA 4: ACERTO DE CONTAS DO CASAL (PAULO × ISABELA) ====================
+                get coupleSettlement() {
+                    const prefix = `${this.selectedYear}-${String(this.selectedMonth + 1).padStart(2, '0')}`;
+                    const monthTxs = this.transactions.filter(t => t.date && t.date.startsWith(prefix));
+
+                    let pauloPaid = 0;
+                    let isabelaPaid = 0;
+                    let unattributedShared = 0;
+
+                    monthTxs.filter(t => t.type === 'expense' && t.owner === 'Casa').forEach(t => {
+                        const amt = Number(t.amount) || 0;
+                        let payer = t.paidBy || '';
+                        if (!payer && t.cardId) {
+                            const card = this.cards.find(c => c.id === t.cardId);
+                            if (card && (card.owner === 'Paulo' || card.owner === 'Isabela')) {
+                                payer = card.owner;
+                            }
+                        }
+                        if (payer === 'Paulo') pauloPaid += amt;
+                        else if (payer === 'Isabela') isabelaPaid += amt;
+                        else unattributedShared += amt;
+                    });
+
+                    // Soma metades neutras apenas se houver despesas atribuídas ou compartilhadas
+                    const totalShared = pauloPaid + isabelaPaid + unattributedShared;
+                    const hasData = totalShared > 0;
+
+                    let pauloRatio = 0.5;
+                    let isabelaRatio = 0.5;
+                    if (this.coupleSplitMode === 'proportional') {
+                        const pauloInc = monthTxs
+                            .filter(t => t.type === 'income' && t.owner === 'Paulo')
+                            .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+                        const isabelaInc = monthTxs
+                            .filter(t => t.type === 'income' && t.owner === 'Isabela')
+                            .reduce((a, t) => a + (Number(t.amount) || 0), 0);
+                        const totalInc = pauloInc + isabelaInc;
+                        if (totalInc > 0) {
+                            pauloRatio = pauloInc / totalInc;
+                            isabelaRatio = isabelaInc / totalInc;
+                        }
+                    }
+
+                    const pauloEffectivePaid = pauloPaid + (unattributedShared * 0.5);
+                    const isabelaEffectivePaid = isabelaPaid + (unattributedShared * 0.5);
+                    const pauloExpected = totalShared * pauloRatio;
+                    const isabelaExpected = totalShared * isabelaRatio;
+                    const pauloDiff = Math.round((pauloEffectivePaid - pauloExpected) * 100) / 100;
+
+                    let verdictText = 'Tudo quitado entre Paulo e Isabela!';
+                    let transferAmount = 0;
+                    let fromPerson = '';
+                    let toPerson = '';
+
+                    if (pauloDiff > 0.5) {
+                        transferAmount = pauloDiff;
+                        fromPerson = 'Isabela';
+                        toPerson = 'Paulo';
+                        verdictText = `Isabela transfere ${this.formatCurrency(transferAmount)} para Paulo`;
+                    } else if (pauloDiff < -0.5) {
+                        transferAmount = Math.abs(pauloDiff);
+                        fromPerson = 'Paulo';
+                        toPerson = 'Isabela';
+                        verdictText = `Paulo transfere ${this.formatCurrency(transferAmount)} para Isabela`;
+                    }
+
+                    return {
+                        hasData,
+                        pauloPaid,
+                        isabelaPaid,
+                        unattributedShared,
+                        totalShared,
+                        pauloSharePct: Math.round(pauloRatio * 100),
+                        isabelaSharePct: Math.round(isabelaRatio * 100),
+                        pauloExpected,
+                        isabelaExpected,
+                        transferAmount,
+                        fromPerson,
+                        toPerson,
+                        verdictText
+                    };
+                },
+
+                registerCoupleSettlement() {
+                    const s = this.coupleSettlement;
+                    if (!s.hasData || s.transferAmount < 0.5) return;
+                    const today = new Date().toISOString().slice(0, 10);
+                    this.transactions.push({
+                        id: 'tx_' + Date.now(),
+                        type: 'transfer',
+                        amount: Math.round(s.transferAmount * 100) / 100,
+                        description: `Acerto Casa (${this.formattedSelectedMonth}): ${s.fromPerson} → ${s.toPerson}`,
+                        date: today,
+                        category: 'Casa',
+                        owner: 'Casa',
+                        paidBy: s.fromPerson,
+                        status: 'completed',
+                        fromAccount: 'Carteira',
+                        toAccount: 'Carteira'
+                    });
+                    this.saveAll();
+                },
+
+                // ==================== ETAPA 5: REGRAS AUTOMÁTICAS & FECHAMENTO MENSAL ====================
+                get allAutoCategoryRules() {
+                    const builtIn = [
+                        { keyword: 'posto / shell / ipiranga / gasolina', category: 'Abastecimento', isCustom: false },
+                        { keyword: 'mercado / supermerc / assaí / carrefour', category: 'Mercado', isCustom: false },
+                        { keyword: 'ifood / padaria / restaurante / pizza', category: 'Alimentação', isCustom: false },
+                        { keyword: 'uber / 99app / estacionamento / pedágio', category: 'Transporte', isCustom: false },
+                        { keyword: 'farmácia / drogaria / unimed / exame', category: 'Saúde', isCustom: false },
+                        { keyword: 'netflix / spotify / prime / disney / icloud', category: 'Assinatura', isCustom: false },
+                        { keyword: 'escola / faculdade / curso / livraria', category: 'Educação', isCustom: false },
+                        { keyword: 'energia / água / internet / aluguel / condomínio', category: 'Casa', isCustom: false }
+                    ];
+                    const custom = (this.customCategoryRules || []).map(r => ({
+                        keyword: r.keyword,
+                        category: r.category,
+                        isCustom: true
+                    }));
+                    return [...custom, ...builtIn];
+                },
+
+                addAutoCategoryRule() {
+                    const kw = (this.newAutoRuleKeyword || '').trim();
+                    const cat = (this.newAutoRuleCategory || '').trim();
+                    if (!kw || !cat) return;
+                    this.customCategoryRules = (this.customCategoryRules || []).filter(r => r.keyword.toLowerCase() !== kw.toLowerCase());
+                    this.customCategoryRules.unshift({ keyword: kw, category: cat });
+                    this.newAutoRuleKeyword = '';
+                    this.newAutoRuleCategory = '';
+                    this.saveAll();
+                },
+
+                removeAutoCategoryRule(keyword) {
+                    this.customCategoryRules = (this.customCategoryRules || []).filter(r => r.keyword !== keyword);
+                    this.saveAll();
+                },
+
+                onDescriptionInputAutoCategorize() {
+                    if (this.editingTx) return;
+                    const desc = (this.form.description || '').trim();
+                    if (desc.length < 3) {
+                        this.autoCategorizedNotice = '';
+                        return;
+                    }
+                    const matched = this.matchCategoryByRules(desc);
+                    if (matched && this.allCategoryNames.includes(matched)) {
+                        this.form.category = matched;
+                        this.autoCategorizedNotice = `Categoria "${matched}" selecionada automaticamente.`;
+                    } else {
+                        this.autoCategorizedNotice = '';
+                    }
+                },
+
+                matchCategoryByRules(desc) {
+                    const d = (desc || '').toLowerCase();
+                    for (const rule of (this.customCategoryRules || [])) {
+                        if (rule.keyword && d.includes(rule.keyword.toLowerCase())) {
+                            return rule.category;
+                        }
+                    }
+                    if (/posto|shell|ipiranga|combustivel|gasolina|etanol|abastec/.test(d)) return 'Abastecimento';
+                    if (/supermerc|mercado|atacad|assai|assaí|carrefour|roldao|roldão|hortifruti/.test(d)) return 'Mercado';
+                    if (/ifood|padaria|restaurante|lanchonete|pizza|burger|cafe|café|sorvete|bar |role|rolê/.test(d)) return 'Alimentação';
+                    if (/uber|99app|estacionamento|pedagio|pedágio|sem parar/.test(d)) return 'Transporte';
+                    if (/farmacia|farmácia|drogaria|droga|hospital|clinica|clínica|exame|medico|médico|dentista|unimed/.test(d)) return 'Saúde';
+                    if (/netflix|spotify|amazon prime|disney|hbo|youtube|icloud|google|assinatura/.test(d)) return 'Assinatura';
+                    if (/escola|faculdade|curso|livraria|papelaria|udemy/.test(d)) return 'Educação';
+                    if (/energia|enel|cpfl|agua|água|sabesp|internet|vivo|claro|tim|aluguel|condominio|condomínio/.test(d)) return 'Casa';
+                    return null;
+                },
+
+                openMonthlyClosingModal() {
+                    const m = this.metrics;
+                    const balance = m.totalReceitas - m.totalDespesas;
+                    const topCats = this.expenseBreakdown.slice(0, 4)
+                        .map(c => `• ${c.name}: ${this.formatCurrency(c.total)} (${c.percent}%)`)
+                        .join('\n');
+
+                    const metasLines = this.categoryBudgetsStatus.length > 0
+                        ? '\n🎯 *Metas:*\n' + this.categoryBudgetsStatus
+                            .map(b => `• ${b.category}: ${b.percent}% (${this.formatCurrency(b.spent)} / ${this.formatCurrency(b.limit)})`)
+                            .join('\n')
+                        : '';
+
+                    const coupleLines = this.coupleSettlement.hasData
+                        ? `\n⚖️ *Acerto Casal:* ${this.coupleSettlement.verdictText}`
+                        : '';
+
+                    const text = [
+                        `📊 *Fechamento Financeiro — ${this.formattedSelectedMonth}*`,
+                        `✅ Receitas: ${this.formatCurrency(m.totalReceitas)}`,
+                        `💸 Despesas: ${this.formatCurrency(m.totalDespesas)}`,
+                        `💰 Saldo do Mês: ${this.formatCurrency(balance)}`,
+                        topCats ? `\n📌 *Maiores Gastos:*\n${topCats}` : '',
+                        metasLines,
+                        coupleLines
+                    ].filter(Boolean).join('\n');
+
+                    this.monthlyClosingModal = { open: true, summaryText: text, copied: false };
+                },
+
+                copyMonthlyClosingText() {
+                    if (navigator.clipboard && this.monthlyClosingModal.summaryText) {
+                        navigator.clipboard.writeText(this.monthlyClosingModal.summaryText).catch(() => {});
+                    }
+                    this.monthlyClosingModal.copied = true;
+                    setTimeout(() => { this.monthlyClosingModal.copied = false; }, 2500);
+                },
+
                 openCategoryModal(cat = null) {
                     if (cat) {
                         this.categoryModal = { open: true, originalName: cat.name, name: cat.name, color: cat.color, icon: cat.icon };
@@ -3008,6 +3422,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         date: today,
                         category: type === 'income' ? 'Salário' : 'Alimentação',
                         owner: this.selectedOwner !== 'Todos' ? this.selectedOwner : 'Casa',
+                        paidBy: this.selectedOwner !== 'Todos' && this.selectedOwner !== 'Casa' ? this.selectedOwner : '',
                         status: 'completed',
                         isFixedExpense: false,
                         isCreditCard: false,
@@ -3025,6 +3440,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             return d.toISOString().slice(0, 10);
                         })()
                     };
+                    this.autoCategorizedNotice = '';
                     this.isModalOpen = true;
                     this.$nextTick(() => this.$refs.amountInput?.focus());
                 },
@@ -3040,6 +3456,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         date: tx.date,
                         category: tx.category,
                         owner: tx.owner || 'Casa',
+                        paidBy: tx.paidBy || '',
                         status: tx.status,
                         isFixedExpense: Boolean(tx.isFixedExpense),
                         isCreditCard: Boolean(tx.cardId),
@@ -3220,6 +3637,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             t.amount = amount;
                             t.category = this.form.category;
                             t.owner = this.form.owner;
+                            t.paidBy = this.form.owner === 'Casa' ? (this.form.paidBy || '') : '';
                             t.status = this.form.status;
                             t.isFixedExpense = Boolean(this.form.isFixedExpense);
                             if (this.editScope === 'single') {
@@ -3249,6 +3667,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 date: dueDate,
                                 category: this.form.category,
                                 owner: this.form.owner,
+                                paidBy: this.form.owner === 'Casa' ? (this.form.paidBy || card?.owner || '') : '',
                                 status: 'pending',
                                 cardId: card.id,
                                 isCardRecurring: isRecurring
@@ -3281,6 +3700,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 date: dateStr,
                                 category: this.form.category,
                                 owner: this.form.owner,
+                                paidBy: this.form.owner === 'Casa' ? (this.form.paidBy || '') : '',
                                 status: i === 0 ? this.form.status : 'pending',
                                 isFixedExpense: Boolean(this.form.isFixedExpense),
                                 fromAccount: this.form.fromAccount,
@@ -3342,6 +3762,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 },
 
                 guessCategoryFromDescription(desc) {
+                    const customMatch = this.matchCategoryByRules(desc);
+                    if (customMatch && this.allCategoryNames.includes(customMatch)) return customMatch;
                     const d = (desc || '').toLowerCase();
                     if (/supermerc|mercado|atacad|assai|carrefour|pao de acucar|padaria|acougue|hortifruti/.test(d)) return 'Alimentação';
                     if (/ifood|restaurante|lanchonete|pizza|burger|cafe|sorvete|bar |role|rolê/.test(d)) return 'Alimentação';
