@@ -31,8 +31,12 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Aceitar licenças do Android SDK nativo
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Gerar Keystore de Assinatura
         run: |
@@ -48,7 +52,7 @@ jobs:
               -storepass "FinancasAlves2026" \
               -keypass "FinancasAlves2026" \
               -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
-            echo "=== NOVA KEYSTORE GERADA (SALVE NOS SECRETS SE QUISER MANTER A MESMA ASSINATURA) ==="
+            echo "=== NOVA KEYSTORE GERADA ==="
             base64 -w 0 android.keystore
             echo ""
           fi
