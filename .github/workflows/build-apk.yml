@@ -1,0 +1,111 @@
+name: Gerar APK Android (TWA)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Código numérico da versão (ex: 1, 2, 3...)'
+        required: true
+        default: '1'
+      version_name:
+        description: 'Nome da versão (ex: 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Gerar Keystore de Assinatura
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore android.keystore \
+              -alias financas \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "FinancasAlves2026" \
+              -keypass "FinancasAlves2026" \
+              -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
+            echo "=== NOVA KEYSTORE GERADA (SALVE NOS SECRETS SE QUISER MANTER A MESMA ASSINATURA) ==="
+            base64 -w 0 android.keystore
+            echo ""
+          fi
+
+      - name: Exibir SHA-256 para o assetlinks.json
+        run: |
+          keytool -list -v -keystore android.keystore -alias financas -storepass "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" | grep "SHA256:"
+
+      - name: Configurar e Compilar APK com Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli
+          mkdir -p twa-project && cd twa-project
+          cat << 'EOF' > twa-manifest.json
+          {
+            "packageId": "br.com.paulohsalves.financas",
+            "host": "paulohsalves1.github.io",
+            "name": "Finanças Alves",
+            "launcherName": "Finanças Alves",
+            "display": "standalone",
+            "themeColor": "#7C3AED",
+            "navigationColor": "#0F172A",
+            "navigationColorDark": "#0F172A",
+            "navigationDividerColor": "#0F172A",
+            "navigationDividerColorDark": "#0F172A",
+            "backgroundColor": "#0F172A",
+            "enableNotifications": true,
+            "startUrl": "/financas-casal/",
+            "iconUrl": "https://paulohsalves1.github.io/financas-casal/icon-512.png",
+            "maskableIconUrl": "https://paulohsalves1.github.io/financas-casal/icon-512.png",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "../android.keystore",
+              "alias": "financas"
+            },
+            "appVersionName": "${{ github.event.inputs.version_name }}",
+            "appVersionCode": ${{ github.event.inputs.version_code }},
+            "shortcuts": [],
+            "generatorApp": "bubblewrap-cli",
+            "webManifestUrl": "https://paulohsalves1.github.io/financas-casal/manifest.webmanifest",
+            "fallbackType": "customtabs",
+            "features": {},
+            "alphaDependencies": {
+              "enabled": false
+            },
+            "enableSiteSettingsShortcut": true,
+            "isChromeOSOnly": false,
+            "isMetaQuest": false,
+            "fullScopeUrl": "https://paulohsalves1.github.io/financas-casal/",
+            "minSdkVersion": 21,
+            "orientation": "portrait"
+          }
+          EOF
+          yes "" | bubblewrap update --manifest twa-manifest.json || bubblewrap init --manifest https://paulohsalves1.github.io/financas-casal/manifest.webmanifest
+          echo "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" | bubblewrap build --skipPwaValidation
+
+      - name: Disponibilizar APK para Download
+        uses: actions/upload-artifact@v4
+        with:
+          name: Financas-Alves-APK
+          path: twa-project/app-release-signed.apk
