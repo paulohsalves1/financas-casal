@@ -1,0 +1,13 @@
+{
+  "appId": "br.com.paulohsalves.financas",
+  "appName": "Finanças Alves",
+  "webDir": "www",
+  "backgroundColor": "#121216",
+  "android": {
+    "backgroundColor": "#121216",
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
