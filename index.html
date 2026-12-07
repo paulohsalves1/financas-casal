@@ -1945,11 +1945,12 @@ async enablePushNotifications() {
               storageBucket: "financas-paulo-isabela.firebasestorage.app",
               messagingSenderId: "851470825434",
               appId: "1:851470825434:web:5ebd4d84747cfb5e0cf2e3"
+         };   
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const messaging = firebase.messaging();
         const reg = await navigator.serviceWorker.ready;
         const token = await messaging.getToken({
-            vapidKey: 'COLE_SUA_VAPID_KEY_AQUI',
+            vapidKey: 'BJPtdD5je_MAvpNyQwkGjDPrpGNE_AvOEe4XEJMD969gyPyf9P09q6ldXmkGF-EKUV8BU6_5pJHb5SWvvG1MfMY',
             serviceWorkerRegistration: reg
         });
         if (token) {
