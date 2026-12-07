@@ -1,9 +1,9 @@
 {
-  "name": "Controle Financeiro - Família Alves",
+  "name": "Finanças Alves",
   "short_name": "Finanças Alves",
-  "description": "Controle financeiro compartilhado Família Alves",
-  "start_url": "./",
-  "scope": "./",
+  "description": "Controle Financeiro - Família Alves",
+  "start_url": "/financas-casal/",
+  "scope": "/financas-casal/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#121216",
