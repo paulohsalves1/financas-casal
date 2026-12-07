@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.49 - 07/12/2026 17:00
+Versão Atual: V3.50 - 07/12/2026 17:00
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -77,6 +77,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 </head>
 <body class="min-h-screen flex flex-col md:flex-row bg-[#121216] text-gray-100 pb-20 md:pb-0" x-data="financeApp()" x-init="initApp()">
 
@@ -1264,6 +1266,15 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     </div>
                 </div>
                 <!-- Versão do Aplicativo -->
+               <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-4 flex items-center justify-between gap-2">
+    <div>
+        <p class="text-xs font-bold text-white">Notificações Push (Segundo Plano)</p>
+        <p class="text-[11px] text-gray-400" x-text="pushStatus"></p>
+    </div>
+    <button @click="enablePushNotifications()" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+        Ativar neste celular
+    </button>
+</div>
                 <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-4 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5">
                         <div class="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center shrink-0">
@@ -1912,8 +1923,50 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.49 - 07/12/2026 17:00',
+                appVersion: 'V3.50 - 07/12/2026 17:00',
                 activeTab: 'dashboard',
+               pushStatus: localStorage.getItem('financas_push_token') ? 'Ativado neste aparelho' : 'Desativado',
+async enablePushNotifications() {
+    try {
+        if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+            alert('Este navegador não suporta notificações push.');
+            return;
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+            this.pushStatus = 'Permissão negada no navegador';
+            return;
+        }
+        const firebaseConfig = {
+              apiKey: "AIzaSyBODcAfLJ1gOw35KgYNPw8TTwP9XO2rbCI",
+              authDomain: "financas-paulo-isabela.firebaseapp.com",
+              databaseURL: "https://financas-paulo-isabela-default-rtdb.firebaseio.com",
+              projectId: "financas-paulo-isabela",
+              storageBucket: "financas-paulo-isabela.firebasestorage.app",
+              messagingSenderId: "851470825434",
+              appId: "1:851470825434:web:5ebd4d84747cfb5e0cf2e3"
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const messaging = firebase.messaging();
+        const reg = await navigator.serviceWorker.ready;
+        const token = await messaging.getToken({
+            vapidKey: 'COLE_SUA_VAPID_KEY_AQUI',
+            serviceWorkerRegistration: reg
+        });
+        if (token) {
+            const deviceId = btoa(token).slice(-16).replace(/[^a-zA-Z0-9]/g, '');
+            await fetch(`https://financas-paulo-isabela-default-rtdb.firebaseio.com/rooms/2325Ogros/pushTokens/${deviceId}.json`, {
+                method: 'PUT',
+                body: JSON.stringify({ token, updatedAt: Date.now(), ua: navigator.userAgent.slice(0, 50) })
+            });
+            localStorage.setItem('financas_push_token', token);
+            this.pushStatus = 'Ativado neste aparelho ✅';
+            alert('Notificações push ativadas com sucesso neste celular!');
+        }
+    } catch (err) {
+        console.error(err);
+        alert('Erro ao ativar push: ' + err.message);
+    }
+},
                 reportSubTab: 'categories',
                 selectedOwner: 'Todos',
                 selectedYear: new Date().getFullYear(),
