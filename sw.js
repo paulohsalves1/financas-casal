@@ -1,7 +1,10 @@
-const CACHE_NAME = 'financas-alves-v3.45-offline';
+const CACHE_NAME = 'financas-alves-v3.47-offline';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
   './sw.js',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
