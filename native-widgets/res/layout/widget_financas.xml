@@ -26,7 +26,7 @@
                 android:layout_height="wrap_content"
                 android:text="Finanças Alves"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -35,74 +35,74 @@
                 android:layout_height="wrap_content"
                 android:text="Atualizando..."
                 android:textColor="#A78BFA"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/widget_btn_refresh"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
             android:text="↻"
             android:textColor="#D1D5DB"
-            android:textSize="16sp"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_btn_add"
-            android:layout_width="34dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="34dp"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
             android:text="+"
             android:textColor="#C084FC"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bloco Principal: Saldo Atual em Destaque -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_pill_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Saldo atual"
+            android:textColor="#9CA3AF"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/widget_saldo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="R$ --"
+            android:textColor="#60A5FA"
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Cards de Valores -->
+    <!-- Linha Inferior: Limite Cartão + Saldo no Fim do Mês -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Saldo Atual -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1.15"
-            android:background="@drawable/widget_pill_bg"
-            android:gravity="center_vertical"
-            android:orientation="vertical"
-            android:padding="8dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Saldo atual"
-                android:textColor="#9CA3AF"
-                android:textSize="10sp" />
-
-            <TextView
-                android:id="@+id/widget_saldo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="R$ --"
-                android:textColor="#60A5FA"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Receitas -->
+        <!-- Limite Disponível dos Cartões -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -111,17 +111,18 @@
             android:background="@drawable/widget_pill_bg"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Receitas"
+                android:text="Limite cartão"
                 android:textColor="#9CA3AF"
-                android:textSize="10sp" />
+                android:textSize="12sp" />
 
             <TextView
-                android:id="@+id/widget_receitas"
+                android:id="@+id/widget_limite_cartao"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -129,37 +130,39 @@
                 android:maxLines="1"
                 android:text="R$ --"
                 android:textColor="#34D399"
-                android:textSize="12sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Despesas -->
+        <!-- Saldo Previsto no Final do Mês -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Despesas"
+                android:text="Fim do mês"
                 android:textColor="#9CA3AF"
-                android:textSize="10sp" />
+                android:textSize="12sp" />
 
             <TextView
-                android:id="@+id/widget_despesas"
+                android:id="@+id/widget_fim_mes"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="R$ --"
-                android:textColor="#F87171"
-                android:textSize="12sp"
+                android:textColor="#22D3EE"
+                android:textSize="15sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
