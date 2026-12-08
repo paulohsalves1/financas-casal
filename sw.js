@@ -1,5 +1,5 @@
-// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html, mude o número abaixo (ex.: v3.50 -> v3.51)
-const CACHE_NAME = 'financas-alves-v3.51-offline';
+// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html, mude o número abaixo (ex.: v3.51 -> v3.52)
+const CACHE_NAME = 'financas-alves-v3.52-offline';
 
 const CORE_ASSETS = [
   './',
