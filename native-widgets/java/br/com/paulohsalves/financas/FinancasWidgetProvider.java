@@ -22,9 +22,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 
 public class FinancasWidgetProvider extends AppWidgetProvider {
@@ -60,17 +62,16 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     private static void renderCachedViews(Context context, AppWidgetManager manager, int widgetId, String overrideStatus) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String saldo = prefs.getString("saldo", "R$ 0,00");
-        String receitas = prefs.getString("receitas", "R$ 0,00");
-        String despesas = prefs.getString("despesas", "R$ 0,00");
+        String limiteCartao = prefs.getString("limite_cartao", "R$ 0,00");
+        String fimMes = prefs.getString("fim_mes", "R$ 0,00");
         String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Mês atual");
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
         views.setTextViewText(R.id.widget_saldo, saldo);
-        views.setTextViewText(R.id.widget_receitas, receitas);
-        views.setTextViewText(R.id.widget_despesas, despesas);
+        views.setTextViewText(R.id.widget_limite_cartao, limiteCartao);
+        views.setTextViewText(R.id.widget_fim_mes, fimMes);
         views.setTextViewText(R.id.widget_subtitle, status);
 
-        // 1) Toque no corpo do card -> Abre o Dashboard normalmente
         Intent openAppIntent = new Intent(context, MainActivity.class);
         openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPending = PendingIntent.getActivity(
@@ -79,7 +80,6 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         );
         views.setOnClickPendingIntent(R.id.widget_root, openPending);
 
-        // 2) Toque no botão '+' -> Abre direto o modal de Novo Lançamento (Deep Link)
         Intent addTxIntent = new Intent(context, MainActivity.class);
         addTxIntent.setAction(Intent.ACTION_VIEW);
         addTxIntent.setData(Uri.parse("financas://novo?openNew=1"));
@@ -91,7 +91,6 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         );
         views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
 
-        // 3) Toque no botão '↻' -> Força atualização imediata
         Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
         refreshIntent.setAction(ACTION_REFRESH);
         PendingIntent refreshPending = PendingIntent.getBroadcast(
@@ -154,6 +153,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                     } else {
                         JSONObject root = new JSONObject(rawJson);
                         List<JSONObject> items = extractArrayOrMap(root, "items");
+                        List<JSONObject> cards = extractArrayOrMap(root, "cards");
 
                         TimeZone tz = TimeZone.getTimeZone("America/Sao_Paulo");
                         Calendar cal = Calendar.getInstance(tz);
@@ -165,8 +165,21 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
 
                         double saldoAtual = 0.0;
-                        double totalReceitas = 0.0;
-                        double totalDespesas = 0.0;
+                        double pendingIncomeMonth = 0.0;
+                        double pendingExpenseMonth = 0.0;
+
+                        Map<String, Double> cardLimits = new HashMap<>();
+                        Map<String, Double> cardUsed = new HashMap<>();
+
+                        for (JSONObject c : cards) {
+                            String cid = c.optString("id", "");
+                            if (!cid.isEmpty()) {
+                                double lim = c.optDouble("limit", 0.0);
+                                if (Double.isNaN(lim) || lim < 0) lim = 0.0;
+                                cardLimits.put(cid, lim);
+                                cardUsed.put(cid, 0.0);
+                            }
+                        }
 
                         for (JSONObject item : items) {
                             String type = item.optString("type", "expense");
@@ -175,17 +188,12 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             double amount = item.optDouble("amount", 0.0);
                             if (Double.isNaN(amount)) amount = 0.0;
 
-                            // Receitas e Despesas do mês atual
-                            if (date.startsWith(currentYm)) {
-                                if ("income".equals(type)) {
-                                    totalReceitas += amount;
-                                } else if ("expense".equals(type)) {
-                                    totalDespesas += amount;
-                                }
-                            }
+                            boolean isCompleted = "completed".equals(status);
+                            boolean inCurrentMonth = !date.isEmpty() && date.startsWith(currentYm);
+                            boolean upToEndOfMonth = !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0;
 
-                            // Saldo Atual acumulado da Carteira até o fim do mês atual (idêntico à regra do app)
-                            if ("completed".equals(status) && !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0) {
+                            // 1) Saldo Atual: tudo efetivado até o fim do mês corrente
+                            if (isCompleted && upToEndOfMonth) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
                                 } else if ("expense".equals(type)) {
@@ -201,6 +209,46 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                     }
                                 }
                             }
+
+                            // 2) Pendentes do mês atual para compor o Saldo Previsto no Final do Mês
+                            if (!isCompleted && inCurrentMonth) {
+                                if ("income".equals(type)) {
+                                    pendingIncomeMonth += amount;
+                                } else if ("expense".equals(type)) {
+                                    pendingExpenseMonth += amount;
+                                } else if ("transfer".equals(type)) {
+                                    String fromAcc = item.optString("fromAccount", "Carteira");
+                                    String toAcc = item.optString("toAccount", "");
+                                    if ("Carteira".equalsIgnoreCase(fromAcc) || fromAcc.isEmpty()) {
+                                        pendingExpenseMonth += amount;
+                                    }
+                                    if ("Carteira".equalsIgnoreCase(toAcc)) {
+                                        pendingIncomeMonth += amount;
+                                    }
+                                }
+                            }
+
+                            // 3) Limite comprometido nos cartões (compras pendentes que travam limite)
+                            String cardId = item.optString("cardId", "");
+                            boolean isCardRecurring = item.optBoolean("isCardRecurring", false);
+                            if (!cardId.isEmpty() && "expense".equals(type) && !isCompleted && cardLimits.containsKey(cardId)) {
+                                boolean locksFutureLimit = !isCardRecurring || inCurrentMonth;
+                                if (locksFutureLimit) {
+                                    double prevUsed = cardUsed.get(cardId);
+                                    cardUsed.put(cardId, prevUsed + amount);
+                                }
+                            }
+                        }
+
+                        double saldoFimMes = saldoAtual + pendingIncomeMonth - pendingExpenseMonth;
+
+                        double totalLimiteDisponivel = 0.0;
+                        for (Map.Entry<String, Double> entry : cardLimits.entrySet()) {
+                            String cid = entry.getKey();
+                            double lim = entry.getValue();
+                            double used = cardUsed.containsKey(cid) ? cardUsed.get(cid) : 0.0;
+                            double avail = Math.max(0.0, lim - used);
+                            totalLimiteDisponivel += avail;
                         }
 
                         NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
@@ -212,8 +260,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
                         prefs.edit()
                                 .putString("saldo", brl.format(saldoAtual))
-                                .putString("receitas", brl.format(totalReceitas))
-                                .putString("despesas", brl.format(totalDespesas))
+                                .putString("limite_cartao", brl.format(totalLimiteDisponivel))
+                                .putString("fim_mes", brl.format(saldoFimMes))
                                 .putString("status", statusLabel)
                                 .apply();
                     }
