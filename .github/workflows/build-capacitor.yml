@@ -176,8 +176,8 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass "${{ secrets.KEYSTORE_PASSWORD }}" \
-              -keypass "${{ secrets.KEY_PASSWORD }}" \
+              -storepass "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
+              -keypass "${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
               -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
           fi
 
@@ -190,8 +190,8 @@ jobs:
           "$BUILD_TOOLS/apksigner" sign \
             --ks ../android.keystore \
             --ks-key-alias financas \
-            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD }}" \
-            --key-pass pass:"${{ secrets.KEY_PASSWORD }}" \
+            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
+            --key-pass pass:"${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
             --out ../Financas-Alves-Capacitor.apk \
             app-release-aligned.apk
 
