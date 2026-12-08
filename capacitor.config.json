@@ -8,6 +8,10 @@
     "allowMixedContent": true
   },
   "server": {
-    "androidScheme": "https"
+    "url": "https://paulohsalves1.github.io/financas-casal/",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "paulohsalves1.github.io"
+    ]
   }
 }
