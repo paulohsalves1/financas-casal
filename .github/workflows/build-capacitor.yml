@@ -4,61 +4,58 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: "Código numérico da versão (ex.: 5)"
-        required: false
-        default: "5"
+        description: 'Código numérico da versão (ex: 5, 6...)'
+        required: true
+        default: '5'
       version_name:
-        description: "Nome da versão exibida (ex.: 1.0.4)"
-        required: false
-        default: "1.0.4"
+        description: 'Nome da versão (ex: 1.0.4)'
+        required: true
+        default: '1.0.4'
 
 jobs:
-  build-apk:
+  build-capacitor-apk:
     runs-on: ubuntu-latest
 
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-      - name: Instalar dependências npm
-        run: npm ci
-
-      - name: Preparar pasta web (www) para o Capacitor
+      - name: Instalar dependências e preparar pasta www
         run: |
-          mkdir -p www
-          cp index.html manifest.webmanifest sw.js www/ 2>/dev/null || cp index.html www/
-          cp icon-192.png icon-512.png www/ 2>/dev/null || true
-
-      - name: Sincronizar projeto Android com Capacitor
-        run: npx cap sync android
-
-      - name: Atualizar versionCode e versionName no build.gradle
-        run: |
-          GRADLE_FILE="android/app/build.gradle"
-          VC="${{ inputs.version_code }}"
-          VN="${{ inputs.version_name }}"
-          if [ -f "$GRADLE_FILE" ]; then
-            sed -i "s/versionCode [0-9]*/versionCode ${VC}/g" "$GRADLE_FILE"
-            sed -i "s/versionName \"[^\"]*\"/versionName \"${VN}\"/g" "$GRADLE_FILE"
+          if [ -f "package-lock.json" ] || [ -f "npm-shrinkwrap.json" ]; then
+            npm ci
+          elif [ -f "package.json" ]; then
+            npm install
+          else
+            npm init -y && npm install @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2 @capacitor/local-notifications@6.1.2
           fi
+          npm run prepare-web || (mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true)
 
-      - name: Copiar arquivos nativos do Widget
+      - name: Gerar projeto Android nativo com Capacitor
         run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Configurar ícones, permissões, Widget nativo e versão
+        run: |
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$dir"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+          done
+
           if [ -d "native-widgets/java" ]; then
             mkdir -p android/app/src/main/java
             cp -r native-widgets/java/* android/app/src/main/java/
@@ -67,6 +64,14 @@ jobs:
             mkdir -p android/app/src/main/res
             cp -r native-widgets/res/* android/app/src/main/res/
           fi
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />|' "$MANIFEST"
+
+          sed -i 's|</application>|        <receiver android:name=".FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
+
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
 
       - name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
         run: |
@@ -133,14 +138,38 @@ jobs:
           PYEOF
           fi
 
-      - name: Compilar APK Debug/Release
+      - name: Gerar Keystore e Compilar APK Assinado
         run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore android.keystore \
+              -alias financas \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "FinancasAlves2026" \
+              -keypass "FinancasAlves2026" \
+              -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
+          fi
+
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Publicar APK como Artifact
+          BUILD_TOOLS=$(ls -d ${ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks ../android.keystore \
+            --ks-key-alias financas \
+            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
+            --key-pass pass:"${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
+            --out ../Financas-Alves-Capacitor.apk \
+            app-release-aligned.apk
+
+      - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
         with:
-          name: financas-casal-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Financas-Alves-Capacitor-APK
+          path: Financas-Alves-Capacitor.apk
