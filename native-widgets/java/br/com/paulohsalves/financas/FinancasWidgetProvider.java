@@ -60,46 +60,65 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     }
 
     private static void renderCachedViews(Context context, AppWidgetManager manager, int widgetId, String overrideStatus) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String saldo = prefs.getString("saldo", "R$ 0,00");
-        String limiteCartao = prefs.getString("limite_cartao", "R$ 0,00");
-        String fimMes = prefs.getString("fim_mes", "R$ 0,00");
-        String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Sincronizado");
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String saldo = prefs.getString("saldo", "R$ 0,00");
+            String limiteCartao = prefs.getString("limite_cartao", "R$ 0,00");
+            String fimMes = prefs.getString("fim_mes", "R$ 0,00");
+            String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Mês atual");
 
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
-        views.setTextViewText(R.id.widget_saldo, saldo);
-        views.setTextViewText(R.id.widget_limite_cartao, limiteCartao);
-        views.setTextViewText(R.id.widget_fim_mes, fimMes);
-        views.setTextViewText(R.id.widget_subtitle, status);
+            RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
+            views.setTextViewText(R.id.widget_saldo, saldo);
+            views.setTextViewText(R.id.widget_limite_cartao, limiteCartao);
+            views.setTextViewText(R.id.widget_fim_mes, fimMes);
+            views.setTextViewText(R.id.widget_subtitle, status);
 
-        Intent openAppIntent = new Intent(context, MainActivity.class);
-        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent openPending = PendingIntent.getActivity(
-                context, 0, openAppIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        views.setOnClickPendingIntent(R.id.widget_root, openPending);
+            Intent openAppIntent = new Intent(context, MainActivity.class);
+            openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent openPending = PendingIntent.getActivity(
+                    context, 0, openAppIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            views.setOnClickPendingIntent(R.id.widget_root, openPending);
 
-        Intent addTxIntent = new Intent(context, MainActivity.class);
-        addTxIntent.setAction(Intent.ACTION_VIEW);
-        addTxIntent.setData(Uri.parse("financas://novo?openNew=1"));
-        addTxIntent.putExtra("openNew", true);
-        addTxIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent addTxPending = PendingIntent.getActivity(
-                context, 2, addTxIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
+            Intent addTxIntent = new Intent(context, MainActivity.class);
+            addTxIntent.setAction(Intent.ACTION_VIEW);
+            addTxIntent.setData(Uri.parse("financas://novo?openNew=1"));
+            addTxIntent.putExtra("openNew", true);
+            addTxIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent addTxPending = PendingIntent.getActivity(
+                    context, 2, addTxIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
 
-        Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
-        refreshIntent.setAction(ACTION_REFRESH);
-        PendingIntent refreshPending = PendingIntent.getBroadcast(
-                context, 1, refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
+            Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
+            refreshIntent.setAction(ACTION_REFRESH);
+            PendingIntent refreshPending = PendingIntent.getBroadcast(
+                    context, 1, refreshIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
 
-        manager.updateAppWidget(widgetId, views);
+            manager.updateAppWidget(widgetId, views);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static double parseDoubleSafe(JSONObject obj, String key) {
+        if (obj == null || !obj.has(key) || obj.isNull(key)) return 0.0;
+        Object val = obj.opt(key);
+        if (val instanceof Number) {
+            double d = ((Number) val).doubleValue();
+            return Double.isNaN(d) || Double.isInfinite(d) ? 0.0 : d;
+        }
+        try {
+            String s = String.valueOf(val).trim().replace(",", ".");
+            double d = Double.parseDouble(s);
+            return Double.isNaN(d) || Double.isInfinite(d) ? 0.0 : d;
+        } catch (Exception e) {
+            return 0.0;
+        }
     }
 
     private static List<JSONObject> extractArrayOrMap(JSONObject root, String key) {
@@ -134,8 +153,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setUseCaches(false);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(15000);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
 
                 int code = conn.getResponseCode();
                 if (code == 200) {
@@ -164,7 +183,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         String currentYm = String.format(Locale.US, "%04d-%02d", year, month);
                         String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
 
-                        double saldoAtual = 0.0;
+                        double saldoAtual = parseDoubleSafe(root, "startingBalance");
                         double pendingIncomeMonth = 0.0;
                         double pendingExpenseMonth = 0.0;
 
@@ -174,8 +193,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         for (JSONObject c : cards) {
                             String cid = c.optString("id", "");
                             if (!cid.isEmpty()) {
-                                double lim = c.optDouble("limit", 0.0);
-                                if (Double.isNaN(lim) || lim < 0) lim = 0.0;
+                                double lim = c.has("limit") ? parseDoubleSafe(c, "limit") : parseDoubleSafe(c, "creditLimit");
+                                if (lim < 0) lim = 0.0;
                                 cardLimits.put(cid, lim);
                                 cardUsed.put(cid, 0.0);
                             }
@@ -185,14 +204,15 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             String type = item.optString("type", "expense");
                             String status = item.optString("status", "pending");
                             String date = item.optString("date", "");
-                            double amount = item.optDouble("amount", 0.0);
-                            if (Double.isNaN(amount)) amount = 0.0;
+                            String cardId = item.optString("cardId", "");
+                            double amount = parseDoubleSafe(item, "amount");
 
                             boolean isCompleted = "completed".equals(status);
                             boolean inCurrentMonth = !date.isEmpty() && date.startsWith(currentYm);
                             boolean upToEndOfMonth = !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0;
 
-                            if (isCompleted && upToEndOfMonth) {
+                            // 1) Saldo Atual: efetivado acumulado até o fim do mês corrente (exceto compras no cartão)
+                            if (isCompleted && upToEndOfMonth && cardId.isEmpty()) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
                                 } else if ("expense".equals(type)) {
@@ -209,6 +229,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
+                            // 2) Pendentes do mês atual para compor o Saldo no Final do Mês
                             if (!isCompleted && inCurrentMonth) {
                                 if ("income".equals(type)) {
                                     pendingIncomeMonth += amount;
@@ -226,7 +247,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
-                            String cardId = item.optString("cardId", "");
+                            // 3) Limite comprometido nos cartões
                             boolean isCardRecurring = item.optBoolean("isCardRecurring", false);
                             if (!cardId.isEmpty() && "expense".equals(type) && !isCompleted && cardLimits.containsKey(cardId)) {
                                 boolean locksFutureLimit = !isCardRecurring || inCurrentMonth;
@@ -244,8 +265,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             String cid = entry.getKey();
                             double lim = entry.getValue();
                             double used = cardUsed.containsKey(cid) ? cardUsed.get(cid) : 0.0;
-                            double avail = Math.max(0.0, lim - used);
-                            totalLimiteDisponivel += avail;
+                            totalLimiteDisponivel += Math.max(0.0, lim - used);
                         }
 
                         NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
