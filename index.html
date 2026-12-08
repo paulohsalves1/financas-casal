@@ -2339,6 +2339,9 @@ initForegroundPushListener() {
                     this.ensureContinuousRecurrences(false);
                     this.initOfflineSyncQueue();
                     this.initCloudSync();
+                   window.addEventListener('widget-open-new', () => {
+    this.openNewModal();
+});
                     this.initForegroundPushListener();
                     this.syncNativeLocalReminders(false);
                     this.$watch('activeTab', () => this.$nextTick(() => this.renderCharts()));
