@@ -15,34 +15,51 @@
         android:orientation="horizontal">
 
         <LinearLayout
+            android:id="@+id/widget_header_info"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="6dp">
 
             <TextView
                 android:id="@+id/widget_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="Finanças Alves"
                 android:textColor="#FFFFFF"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="Atualizando..."
                 android:textColor="#A78BFA"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
 
+        <!-- Botão Ocultar/Mostrar Valores (Modo Privacidade) -->
+        <TextView
+            android:id="@+id/widget_btn_privacy"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_pill_bg"
+            android:gravity="center"
+            android:text="👁"
+            android:textColor="#E5E7EB"
+            android:textSize="16sp" />
+
+        <!-- Botão Atualizar -->
         <TextView
             android:id="@+id/widget_btn_refresh"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="8dp"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
             android:text="↻"
@@ -50,20 +67,22 @@
             android:textSize="18sp"
             android:textStyle="bold" />
 
+        <!-- Botão Novo Lançamento (Ampliado para evitar cliques acidentais) -->
         <TextView
             android:id="@+id/widget_btn_add"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="54dp"
+            android:layout_height="42dp"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
             android:text="+"
             android:textColor="#C084FC"
-            android:textSize="20sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Destaque 1: Saldo Atual -->
+    <!-- Destaque 1: Saldo Atual (Tocar aqui abre o App) -->
     <LinearLayout
+        android:id="@+id/widget_card_saldo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -95,6 +114,7 @@
 
     <!-- Destaque 2 e 3: Limite Cartão + Fim do Mês -->
     <LinearLayout
+        android:id="@+id/widget_cards_bottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
