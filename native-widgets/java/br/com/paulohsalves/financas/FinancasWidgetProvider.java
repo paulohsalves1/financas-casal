@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -69,7 +70,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_despesas, despesas);
         views.setTextViewText(R.id.widget_subtitle, status);
 
-        // Clique no card ou no botão '+' abre o aplicativo
+        // 1) Toque no corpo do card -> Abre o Dashboard normalmente
         Intent openAppIntent = new Intent(context, MainActivity.class);
         openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPending = PendingIntent.getActivity(
@@ -77,9 +78,20 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         views.setOnClickPendingIntent(R.id.widget_root, openPending);
-        views.setOnClickPendingIntent(R.id.widget_btn_add, openPending);
 
-        // Clique no botão '↻' força atualização imediata
+        // 2) Toque no botão '+' -> Abre direto o modal de Novo Lançamento (Deep Link)
+        Intent addTxIntent = new Intent(context, MainActivity.class);
+        addTxIntent.setAction(Intent.ACTION_VIEW);
+        addTxIntent.setData(Uri.parse("financas://novo?openNew=1"));
+        addTxIntent.putExtra("openNew", true);
+        addTxIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent addTxPending = PendingIntent.getActivity(
+                context, 2, addTxIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
+
+        // 3) Toque no botão '↻' -> Força atualização imediata
         Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
         refreshIntent.setAction(ACTION_REFRESH);
         PendingIntent refreshPending = PendingIntent.getBroadcast(
@@ -91,19 +103,19 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         manager.updateAppWidget(widgetId, views);
     }
 
-    private static List<JSONObject> extractItemsList(JSONObject root) {
+    private static List<JSONObject> extractArrayOrMap(JSONObject root, String key) {
         List<JSONObject> list = new ArrayList<>();
-        if (root == null || !root.has("items") || root.isNull("items")) return list;
+        if (root == null || !root.has(key) || root.isNull(key)) return list;
 
-        Object rawItems = root.opt("items");
-        if (rawItems instanceof JSONArray) {
-            JSONArray arr = (JSONArray) rawItems;
+        Object raw = root.opt(key);
+        if (raw instanceof JSONArray) {
+            JSONArray arr = (JSONArray) raw;
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.optJSONObject(i);
                 if (obj != null) list.add(obj);
             }
-        } else if (rawItems instanceof JSONObject) {
-            JSONObject map = (JSONObject) rawItems;
+        } else if (raw instanceof JSONObject) {
+            JSONObject map = (JSONObject) raw;
             Iterator<String> keys = map.keys();
             while (keys.hasNext()) {
                 String k = keys.next();
@@ -138,10 +150,10 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
 
                     String rawJson = sb.toString();
                     if (rawJson == null || rawJson.equals("null") || rawJson.trim().isEmpty()) {
-                        errorNote = "Sala vazia no Firebase";
+                        errorNote = "Base vazia";
                     } else {
                         JSONObject root = new JSONObject(rawJson);
-                        List<JSONObject> items = extractItemsList(root);
+                        List<JSONObject> items = extractArrayOrMap(root, "items");
 
                         TimeZone tz = TimeZone.getTimeZone("America/Sao_Paulo");
                         Calendar cal = Calendar.getInstance(tz);
@@ -163,6 +175,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             double amount = item.optDouble("amount", 0.0);
                             if (Double.isNaN(amount)) amount = 0.0;
 
+                            // Receitas e Despesas do mês atual
                             if (date.startsWith(currentYm)) {
                                 if ("income".equals(type)) {
                                     totalReceitas += amount;
@@ -171,6 +184,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
+                            // Saldo Atual acumulado da Carteira até o fim do mês atual (idêntico à regra do app)
                             if ("completed".equals(status) && !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
@@ -179,7 +193,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 } else if ("transfer".equals(type)) {
                                     String fromAcc = item.optString("fromAccount", "Carteira");
                                     String toAcc = item.optString("toAccount", "");
-                                    if ("Carteira".equalsIgnoreCase(fromAcc)) {
+                                    if ("Carteira".equalsIgnoreCase(fromAcc) || fromAcc.isEmpty()) {
                                         saldoAtual -= amount;
                                     }
                                     if ("Carteira".equalsIgnoreCase(toAcc)) {
