@@ -1,5 +1,5 @@
-// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html, mude o número abaixo (ex.: v3.49 -> v3.50)
-const CACHE_NAME = 'financas-alves-v3.50-offline';
+// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html, mude o número abaixo (ex.: v3.50 -> v3.51)
+const CACHE_NAME = 'financas-alves-v3.51-offline';
 
 const CORE_ASSETS = [
   './',
@@ -12,6 +12,56 @@ const CORE_ASSETS = [
   'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
   'https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js'
 ];
+
+// Suporte a Notificações Push em Segundo Plano (Firebase Cloud Messaging)
+try {
+  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
+  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
+
+  if (!firebase.apps.length) {
+    firebase.initializeApp({
+      apiKey: "AIzaSyBODcAfLJ1gOw35KgYNPw8TTwP9XO2rbCI",
+      authDomain: "financas-paulo-isabela.firebaseapp.com",
+      databaseURL: "https://financas-paulo-isabela-default-rtdb.firebaseio.com",
+      projectId: "financas-paulo-isabela",
+      storageBucket: "financas-paulo-isabela.firebasestorage.app",
+      messagingSenderId: "851470825434",
+      appId: "1:851470825434:web:5ebd4d84747cfb5e0cf2e3"
+    });
+  }
+
+  const messaging = firebase.messaging();
+  messaging.onBackgroundMessage((payload) => {
+    const title = (payload.notification && payload.notification.title) || (payload.data && payload.data.title) || 'Finanças Alves';
+    const body = (payload.notification && payload.notification.body) || (payload.data && payload.data.body) || 'Você tem lançamentos pendentes para conferir.';
+    return self.registration.showNotification(title, {
+      body,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: 'financas-alves-push',
+      data: { url: (payload.data && payload.data.url) || './' }
+    });
+  });
+} catch (err) {
+  console.warn('FCM background listener indisponível no Service Worker:', err);
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -46,10 +96,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navegação (index.html): busca na rede primeiro para pegar atualizações e salva no cache
+  // Navegação (index.html): ignora cache HTTP do navegador/WebView para sempre buscar a versão mais nova no GitHub Pages
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
