@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Código numérico da versão (ex: 1, 2, 3...)'
+        description: 'Código numérico da versão (ex: 4, 5...)'
         required: true
-        default: '2'
+        default: '4'
       version_name:
-        description: 'Nome da versão (ex: 1.0.1)'
+        description: 'Nome da versão (ex: 1.0.3)'
         required: true
-        default: '1.0.1'
+        default: '1.0.3'
 
 jobs:
   build-capacitor-apk:
@@ -41,7 +41,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configurar ícones, permissões de notificação e versão
+      - name: Configurar ícones, permissões, Widget nativo e versão
         run: |
           for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
             mkdir -p "android/app/src/main/res/$dir"
@@ -50,9 +50,16 @@ jobs:
             cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
           done
 
-          # Adiciona permissões nativas de notificação e alarme exato (Android 12+)
+          # Copia os arquivos nativos do Widget para dentro do projeto Android
+          if [ -d "native-widgets" ]; then
+            cp -r native-widgets/* android/app/src/main/
+          fi
+
+          # Adiciona permissões de notificação e registra o Widget no AndroidManifest.xml
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />|' "$MANIFEST"
+
+          sed -i 's|</application>|        <receiver android:name=".FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
 
           sed -i "s/versionCode 1/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
