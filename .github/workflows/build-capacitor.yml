@@ -1,12 +1,13 @@
 - name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          echo "MainActivity encontrado: $MAIN_ACT"
-          if [ -n "$MAIN_ACT" ]; then
-            python3 - << 'EOF' "$MAIN_ACT"
-          import sys
+          python3 - << 'PYEOF'
+          import os, sys
 
-          path = sys.argv[1]
+          path = os.environ.get("MAIN_ACT", "")
+          if not path or not os.path.exists(path):
+              sys.exit(0)
+
           with open(path, "r", encoding="utf-8") as f:
               code = f.read()
 
@@ -60,5 +61,6 @@
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(code)
-          EOF
-          fi
+          PYEOF
+        env:
+          MAIN_ACT: ${{ steps.find_main.outputs.path }}
