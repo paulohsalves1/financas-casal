@@ -192,7 +192,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             boolean inCurrentMonth = !date.isEmpty() && date.startsWith(currentYm);
                             boolean upToEndOfMonth = !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0;
 
-                            // 1) Saldo Atual: tudo efetivado até o fim do mês corrente
+                            // 1) Saldo Atual: efetivado acumulado até o fim do mês corrente
                             if (isCompleted && upToEndOfMonth) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
@@ -228,7 +228,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
-                            // 3) Limite comprometido nos cartões (compras pendentes que travam limite)
+                            // 3) Limite comprometido nos cartões
                             String cardId = item.optString("cardId", "");
                             boolean isCardRecurring = item.optBoolean("isCardRecurring", false);
                             if (!cardId.isEmpty() && "expense".equals(type) && !isCompleted && cardLimits.containsKey(cardId)) {
