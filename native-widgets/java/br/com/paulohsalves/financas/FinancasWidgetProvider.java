@@ -32,6 +32,7 @@ import java.util.TimeZone;
 public class FinancasWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_REFRESH = "br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH";
+    public static final String ACTION_TOGGLE_PRIVACY = "br.com.paulohsalves.financas.ACTION_WIDGET_TOGGLE_PRIVACY";
     private static final String PREFS_NAME = "FinancasWidgetPrefs";
     private static final String FIREBASE_ENDPOINT =
             "https://financas-paulo-isabela-default-rtdb.firebaseio.com/rooms/2325Ogros.json";
@@ -48,7 +49,20 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+        if (intent == null || intent.getAction() == null) return;
+
+        String action = intent.getAction();
+        if (ACTION_TOGGLE_PRIVACY.equals(action)) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            boolean currentHide = prefs.getBoolean("hide_values", false);
+            prefs.edit().putBoolean("hide_values", !currentHide).apply();
+
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
+            for (int id : ids) {
+                renderCachedViews(context, manager, id, null);
+            }
+        } else if (ACTION_REFRESH.equals(action)) {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
             for (int id : ids) {
@@ -61,9 +75,11 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
 
     private static void renderCachedViews(Context context, AppWidgetManager manager, int widgetId, String overrideStatus) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String saldo = prefs.getString("saldo", "R$ 0,00");
-        String limiteCartao = prefs.getString("limite_cartao", "R$ 0,00");
-        String fimMes = prefs.getString("fim_mes", "R$ 0,00");
+        boolean hideValues = prefs.getBoolean("hide_values", false);
+
+        String saldo = hideValues ? "R$ •••••" : prefs.getString("saldo", "R$ 0,00");
+        String limiteCartao = hideValues ? "R$ •••••" : prefs.getString("limite_cartao", "R$ 0,00");
+        String fimMes = hideValues ? "R$ •••••" : prefs.getString("fim_mes", "R$ 0,00");
         String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Mês atual");
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
@@ -71,15 +87,20 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_limite_cartao, limiteCartao);
         views.setTextViewText(R.id.widget_fim_mes, fimMes);
         views.setTextViewText(R.id.widget_subtitle, status);
+        views.setTextViewText(R.id.widget_btn_privacy, hideValues ? "🙈" : "👁");
 
+        // Abrir o Dashboard apenas ao tocar nos cartões de valores ou no título (evita clique errado ao redor do +)
         Intent openAppIntent = new Intent(context, MainActivity.class);
         openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent openPending = PendingIntent.getActivity(
                 context, 0, openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
-        views.setOnClickPendingIntent(R.id.widget_root, openPending);
+        views.setOnClickPendingIntent(R.id.widget_header_info, openPending);
+        views.setOnClickPendingIntent(R.id.widget_card_saldo, openPending);
+        views.setOnClickPendingIntent(R.id.widget_cards_bottom, openPending);
 
+        // Botão Novo Lançamento (+)
         Intent addTxIntent = new Intent(context, MainActivity.class);
         addTxIntent.setAction(Intent.ACTION_VIEW);
         addTxIntent.setData(Uri.parse("financas://novo?openNew=1"));
@@ -91,6 +112,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         );
         views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
 
+        // Botão Atualizar (↻)
         Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
         refreshIntent.setAction(ACTION_REFRESH);
         PendingIntent refreshPending = PendingIntent.getBroadcast(
@@ -98,6 +120,15 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
         views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
+
+        // Botão Modo Privacidade (👁 / 🙈)
+        Intent privacyIntent = new Intent(context, FinancasWidgetProvider.class);
+        privacyIntent.setAction(ACTION_TOGGLE_PRIVACY);
+        PendingIntent privacyPending = PendingIntent.getBroadcast(
+                context, 3, privacyIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_btn_privacy, privacyPending);
 
         manager.updateAppWidget(widgetId, views);
     }
