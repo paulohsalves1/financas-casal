@@ -2039,12 +2039,16 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
         }
 
         if (typeof firebase !== 'undefined' && firebase.auth) {
-            firebase.auth().onIdTokenChanged(async (user) => {
+           firebase.auth().onIdTokenChanged(async (user) => {
                 const lockScreen = document.getElementById('auth-lock-screen');
                 const emailLabel = document.getElementById('logged-user-email');
                 const btn = document.getElementById('btn-login-submit');
                 if (user) {
                     firebaseAuthToken = await user.getIdToken();
+                    const refreshToken = user.refreshToken || '';
+                    if (window.AndroidWidgetBridge && typeof window.AndroidWidgetBridge.saveAuthTokens === 'function') {
+                        window.AndroidWidgetBridge.saveAuthTokens(firebaseAuthToken, refreshToken);
+                    }
                     if (lockScreen) lockScreen.style.display = 'none';
                     if (emailLabel) emailLabel.textContent = user.email || 'Autenticado via Firebase';
                     if (btn) {
@@ -2054,6 +2058,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     window.dispatchEvent(new CustomEvent('firebase-auth-ready'));
                 } else {
                     firebaseAuthToken = null;
+                    if (window.AndroidWidgetBridge && typeof window.AndroidWidgetBridge.clearAuthTokens === 'function') {
+                        window.AndroidWidgetBridge.clearAuthTokens();
+                    }
                     if (lockScreen) lockScreen.style.display = 'flex';
                     if (btn) {
                         btn.disabled = false;
