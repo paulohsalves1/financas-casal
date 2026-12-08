@@ -1,4 +1,4 @@
-- name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
+        - name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           python3 -c '
