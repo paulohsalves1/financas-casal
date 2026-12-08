@@ -1,0 +1,185 @@
+package br.com.paulohsalves.financas;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.widget.RemoteViews;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+
+public class FinancasWidgetProvider extends AppWidgetProvider {
+
+    public static final String ACTION_REFRESH = "br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH";
+    private static final String PREFS_NAME = "FinancasWidgetPrefs";
+    private static final String FIREBASE_ENDPOINT =
+            "https://financas-paulo-isabela-default-rtdb.firebaseio.com/rooms/2325Ogros.json";
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            renderCachedViews(context, appWidgetManager, appWidgetId, "Sincronizando...");
+        }
+        fetchAndRefresh(context);
+    }
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
+            for (int id : ids) {
+                renderCachedViews(context, manager, id, "Atualizando...");
+            }
+            fetchAndRefresh(context);
+        }
+    }
+
+    private static void renderCachedViews(Context context, AppWidgetManager manager, int widgetId, String overrideStatus) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String saldo = prefs.getString("saldo", "R$ 0,00");
+        String receitas = prefs.getString("receitas", "R$ 0,00");
+        String despesas = prefs.getString("despesas", "R$ 0,00");
+        String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Mês atual");
+
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
+        views.setTextViewText(R.id.widget_saldo, saldo);
+        views.setTextViewText(R.id.widget_receitas, receitas);
+        views.setTextViewText(R.id.widget_despesas, despesas);
+        views.setTextViewText(R.id.widget_subtitle, status);
+
+        // Clique no card ou no botão '+' abre o aplicativo
+        Intent openAppIntent = new Intent(context, MainActivity.class);
+        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent openPending = PendingIntent.getActivity(
+                context, 0, openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_root, openPending);
+        views.setOnClickPendingIntent(R.id.widget_btn_add, openPending);
+
+        // Clique no botão '↻' força atualização dos dados
+        Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
+        refreshIntent.setAction(ACTION_REFRESH);
+        PendingIntent refreshPending = PendingIntent.getBroadcast(
+                context, 1, refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
+
+        manager.updateAppWidget(widgetId, views);
+    }
+
+    private static void fetchAndRefresh(final Context context) {
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(FIREBASE_ENDPOINT);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                    reader.close();
+
+                    JSONObject root = new JSONObject(sb.toString());
+                    JSONArray items = root.optJSONArray("items");
+
+                    Calendar cal = Calendar.getInstance();
+                    int year = cal.get(Calendar.YEAR);
+                    int month = cal.get(Calendar.MONTH) + 1;
+                    int lastDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+                    String currentYm = String.format(Locale.US, "%04d-%02d", year, month);
+                    String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
+
+                    double saldoAtual = 0.0;
+                    double totalReceitas = 0.0;
+                    double totalDespesas = 0.0;
+
+                    if (items != null) {
+                        for (int i = 0; i < items.length(); i++) {
+                            JSONObject item = items.optJSONObject(i);
+                            if (item == null) continue;
+
+                            String type = item.optString("type", "expense");
+                            String status = item.optString("status", "pending");
+                            String date = item.optString("date", "");
+                            double amount = item.optDouble("amount", 0.0);
+
+                            // Totais do mês atual
+                            if (date.startsWith(currentYm)) {
+                                if ("income".equals(type)) {
+                                    totalReceitas += amount;
+                                } else if ("expense".equals(type)) {
+                                    totalDespesas += amount;
+                                }
+                            }
+
+                            // Saldo atual acumulado até o fim do mês corrente (somente concluídos)
+                            if ("completed".equals(status) && !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0) {
+                                if ("income".equals(type)) {
+                                    saldoAtual += amount;
+                                } else if ("expense".equals(type)) {
+                                    saldoAtual -= amount;
+                                } else if ("transfer".equals(type)) {
+                                    String fromAcc = item.optString("fromAccount", "Carteira");
+                                    String toAcc = item.optString("toAccount", "");
+                                    if ("Carteira".equalsIgnoreCase(fromAcc)) {
+                                        saldoAtual -= amount;
+                                    }
+                                    if ("Carteira".equalsIgnoreCase(toAcc)) {
+                                        saldoAtual += amount;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+                    String hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+                    String statusLabel = String.format(Locale.getDefault(), "%02d/%04d • às %s", month, year, hora);
+
+                    SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    prefs.edit()
+                            .putString("saldo", brl.format(saldoAtual))
+                            .putString("receitas", brl.format(totalReceitas))
+                            .putString("despesas", brl.format(totalDespesas))
+                            .putString("status", statusLabel)
+                            .apply();
+                }
+            } catch (Exception e) {
+                // Em caso de falta de rede, mantém os últimos valores salvos em cache
+            } finally {
+                if (conn != null) conn.disconnect();
+                AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
+                for (int id : ids) {
+                    renderCachedViews(context, manager, id, null);
+                }
+            }
+        }).start();
+    }
+}
