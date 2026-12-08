@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Código numérico da versão (ex: 5, 6...)'
+        description: 'Código numérico da versão (ex: 7, 8...)'
         required: true
-        default: '5'
+        default: '7'
       version_name:
-        description: 'Nome da versão (ex: 1.0.4)'
+        description: 'Nome da versão (ex: 1.0.6)'
         required: true
-        default: '1.0.4'
+        default: '1.0.6'
 
 jobs:
   build-capacitor-apk:
@@ -68,7 +68,7 @@ jobs:
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />|' "$MANIFEST"
 
-          sed -i 's|</application>|        <receiver android:name=".FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
+          sed -i 's|</application>|        <receiver android:name="br.com.paulohsalves.financas.FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
 
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
@@ -76,7 +76,6 @@ jobs:
       - name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          echo "MainActivity encontrado: ${MAIN_ACT:-nenhum}"
           if [ -n "$MAIN_ACT" ]; then
             python3 - << 'PYEOF' "$MAIN_ACT"
           import sys
