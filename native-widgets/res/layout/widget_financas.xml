@@ -7,6 +7,7 @@
     android:orientation="vertical"
     android:padding="14dp">
 
+    <!-- Cabeçalho -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -32,7 +33,7 @@
                 android:id="@+id/widget_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Sincronizando..."
+                android:text="Atualizando..."
                 android:textColor="#A78BFA"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -45,13 +46,13 @@
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
             android:text="↻"
-            android:textColor="#E5E7EB"
+            android:textColor="#D1D5DB"
             android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_btn_add"
-            android:layout_width="36dp"
+            android:layout_width="38dp"
             android:layout_height="36dp"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center"
@@ -61,6 +62,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Destaque Superior: Saldo Atual -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -69,48 +71,50 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
+        android:paddingTop="10dp"
         android:paddingRight="12dp"
-        android:paddingTop="9dp"
-        android:paddingBottom="9dp">
+        android:paddingBottom="10dp">
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Saldo atual"
-            android:textColor="#D1D5DB"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textColor="#9CA3AF"
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/widget_saldo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
             android:maxLines="1"
-            android:text="R$ 0,00"
+            android:text="R$ --"
             android:textColor="#60A5FA"
-            android:textSize="20sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Linha Inferior: Limite Cartão + Fim do Mês -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:layout_marginTop="8dp"
+        android:layout_weight="1"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center_vertical"
             android:orientation="vertical"
             android:paddingLeft="10dp"
-            android:paddingRight="10dp"
             android:paddingTop="8dp"
+            android:paddingRight="10dp"
             android:paddingBottom="8dp">
 
             <TextView
@@ -125,24 +129,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:text="R$ 0,00"
+                android:text="R$ --"
                 android:textColor="#34D399"
-                android:textSize="16sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_pill_bg"
             android:gravity="center_vertical"
             android:orientation="vertical"
             android:paddingLeft="10dp"
-            android:paddingRight="10dp"
             android:paddingTop="8dp"
+            android:paddingRight="10dp"
             android:paddingBottom="8dp">
 
             <TextView
@@ -157,10 +162,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
                 android:maxLines="1"
-                android:text="R$ 0,00"
+                android:text="R$ --"
                 android:textColor="#22D3EE"
-                android:textSize="16sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
