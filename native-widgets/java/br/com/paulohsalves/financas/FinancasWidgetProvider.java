@@ -32,6 +32,7 @@ import java.util.TimeZone;
 public class FinancasWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_REFRESH = "br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH";
+    public static final String ACTION_TOGGLE_HIDE = "br.com.paulohsalves.financas.ACTION_WIDGET_TOGGLE_HIDE";
     private static final String PREFS_NAME = "FinancasWidgetPrefs";
     private static final String FIREBASE_ENDPOINT =
             "https://financas-paulo-isabela-default-rtdb.firebaseio.com/rooms/2325Ogros.json";
@@ -48,7 +49,20 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+        if (intent == null || intent.getAction() == null) return;
+
+        String action = intent.getAction();
+        if (ACTION_TOGGLE_HIDE.equals(action)) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            boolean currentHidden = prefs.getBoolean("hide_values", false);
+            prefs.edit().putBoolean("hide_values", !currentHidden).apply();
+
+            AppWidgetManager manager = AppWidgetManager.getInstance(context);
+            int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
+            for (int id : ids) {
+                renderCachedViews(context, manager, id, null);
+            }
+        } else if (ACTION_REFRESH.equals(action)) {
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
             for (int id : ids) {
@@ -62,9 +76,11 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     private static void renderCachedViews(Context context, AppWidgetManager manager, int widgetId, String overrideStatus) {
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            String saldo = prefs.getString("saldo", "R$ 0,00");
-            String limiteCartao = prefs.getString("limite_cartao", "R$ 0,00");
-            String fimMes = prefs.getString("fim_mes", "R$ 0,00");
+            boolean hideValues = prefs.getBoolean("hide_values", false);
+
+            String saldo = hideValues ? "R$ •••••" : prefs.getString("saldo", "R$ 0,00");
+            String limiteCartao = hideValues ? "R$ •••••" : prefs.getString("limite_cartao", "R$ 0,00");
+            String fimMes = hideValues ? "R$ •••••" : prefs.getString("fim_mes", "R$ 0,00");
             String status = overrideStatus != null ? overrideStatus : prefs.getString("status", "Mês atual");
 
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_financas);
@@ -72,6 +88,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_limite_cartao, limiteCartao);
             views.setTextViewText(R.id.widget_fim_mes, fimMes);
             views.setTextViewText(R.id.widget_subtitle, status);
+            views.setTextViewText(R.id.widget_btn_toggle_hide, hideValues ? "•••" : "👁");
 
             Intent openAppIntent = new Intent(context, MainActivity.class);
             openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -80,6 +97,14 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             views.setOnClickPendingIntent(R.id.widget_root, openPending);
+
+            Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
+            refreshIntent.setAction(ACTION_REFRESH);
+            PendingIntent refreshPending = PendingIntent.getBroadcast(
+                    context, 1, refreshIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
 
             Intent addTxIntent = new Intent(context, MainActivity.class);
             addTxIntent.setAction(Intent.ACTION_VIEW);
@@ -92,13 +117,13 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
             );
             views.setOnClickPendingIntent(R.id.widget_btn_add, addTxPending);
 
-            Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
-            refreshIntent.setAction(ACTION_REFRESH);
-            PendingIntent refreshPending = PendingIntent.getBroadcast(
-                    context, 1, refreshIntent,
+            Intent hideIntent = new Intent(context, FinancasWidgetProvider.class);
+            hideIntent.setAction(ACTION_TOGGLE_HIDE);
+            PendingIntent hidePending = PendingIntent.getBroadcast(
+                    context, 3, hideIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
-            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending);
+            views.setOnClickPendingIntent(R.id.widget_btn_toggle_hide, hidePending);
 
             manager.updateAppWidget(widgetId, views);
         } catch (Throwable ignored) {
@@ -183,7 +208,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         String currentYm = String.format(Locale.US, "%04d-%02d", year, month);
                         String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
 
-                        double saldoAtual = parseDoubleSafe(root, "startingBalance");
+                        // Mesma regra do app (index.html): inicia em 0 e soma todos os concluídos até o fim do mês atual
+                        double saldoAtual = 0.0;
                         double pendingIncomeMonth = 0.0;
                         double pendingExpenseMonth = 0.0;
 
@@ -211,8 +237,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                             boolean inCurrentMonth = !date.isEmpty() && date.startsWith(currentYm);
                             boolean upToEndOfMonth = !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0;
 
-                            // 1) Saldo Atual: efetivado acumulado até o fim do mês corrente (exceto compras no cartão)
-                            if (isCompleted && upToEndOfMonth && cardId.isEmpty()) {
+                            // 1) Saldo Atual: todas as movimentações concluídas até o fim do mês atual (inclui faturas pagas)
+                            if (isCompleted && upToEndOfMonth) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
                                 } else if ("expense".equals(type)) {
@@ -229,7 +255,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
-                            // 2) Pendentes do mês atual para compor o Saldo no Final do Mês
+                            // 2) Pendentes do mês atual para compor o Saldo Previsto no Fim do Mês
                             if (!isCompleted && inCurrentMonth) {
                                 if ("income".equals(type)) {
                                     pendingIncomeMonth += amount;
