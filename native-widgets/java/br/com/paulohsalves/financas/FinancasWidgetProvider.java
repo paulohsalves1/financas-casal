@@ -18,9 +18,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 public class FinancasWidgetProvider extends AppWidgetProvider {
 
@@ -34,7 +38,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         for (int appWidgetId : appWidgetIds) {
             renderCachedViews(context, appWidgetManager, appWidgetId, "Sincronizando...");
         }
-        fetchAndRefresh(context);
+        final PendingResult pendingResult = goAsync();
+        fetchAndRefresh(context.getApplicationContext(), pendingResult);
     }
 
     @Override
@@ -46,7 +51,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
             for (int id : ids) {
                 renderCachedViews(context, manager, id, "Atualizando...");
             }
-            fetchAndRefresh(context);
+            final PendingResult pendingResult = goAsync();
+            fetchAndRefresh(context.getApplicationContext(), pendingResult);
         }
     }
 
@@ -73,7 +79,7 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_root, openPending);
         views.setOnClickPendingIntent(R.id.widget_btn_add, openPending);
 
-        // Clique no botão '↻' força atualização dos dados
+        // Clique no botão '↻' força atualização imediata
         Intent refreshIntent = new Intent(context, FinancasWidgetProvider.class);
         refreshIntent.setAction(ACTION_REFRESH);
         PendingIntent refreshPending = PendingIntent.getBroadcast(
@@ -85,17 +91,43 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         manager.updateAppWidget(widgetId, views);
     }
 
-    private static void fetchAndRefresh(final Context context) {
+    private static List<JSONObject> extractItemsList(JSONObject root) {
+        List<JSONObject> list = new ArrayList<>();
+        if (root == null || !root.has("items") || root.isNull("items")) return list;
+
+        Object rawItems = root.opt("items");
+        if (rawItems instanceof JSONArray) {
+            JSONArray arr = (JSONArray) rawItems;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject obj = arr.optJSONObject(i);
+                if (obj != null) list.add(obj);
+            }
+        } else if (rawItems instanceof JSONObject) {
+            JSONObject map = (JSONObject) rawItems;
+            Iterator<String> keys = map.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                JSONObject obj = map.optJSONObject(k);
+                if (obj != null) list.add(obj);
+            }
+        }
+        return list;
+    }
+
+    private static void fetchAndRefresh(final Context context, final PendingResult pendingResult) {
         new Thread(() -> {
             HttpURLConnection conn = null;
+            String errorNote = null;
             try {
-                URL url = new URL(FIREBASE_ENDPOINT);
+                URL url = new URL(FIREBASE_ENDPOINT + "?t=" + System.currentTimeMillis());
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(10000);
+                conn.setUseCaches(false);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
 
-                if (conn.getResponseCode() == 200) {
+                int code = conn.getResponseCode();
+                if (code == 200) {
                     BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
                     StringBuilder sb = new StringBuilder();
                     String line;
@@ -104,32 +136,33 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                     }
                     reader.close();
 
-                    JSONObject root = new JSONObject(sb.toString());
-                    JSONArray items = root.optJSONArray("items");
+                    String rawJson = sb.toString();
+                    if (rawJson == null || rawJson.equals("null") || rawJson.trim().isEmpty()) {
+                        errorNote = "Sala vazia no Firebase";
+                    } else {
+                        JSONObject root = new JSONObject(rawJson);
+                        List<JSONObject> items = extractItemsList(root);
 
-                    Calendar cal = Calendar.getInstance();
-                    int year = cal.get(Calendar.YEAR);
-                    int month = cal.get(Calendar.MONTH) + 1;
-                    int lastDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+                        TimeZone tz = TimeZone.getTimeZone("America/Sao_Paulo");
+                        Calendar cal = Calendar.getInstance(tz);
+                        int year = cal.get(Calendar.YEAR);
+                        int month = cal.get(Calendar.MONTH) + 1;
+                        int lastDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
 
-                    String currentYm = String.format(Locale.US, "%04d-%02d", year, month);
-                    String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
+                        String currentYm = String.format(Locale.US, "%04d-%02d", year, month);
+                        String endOfMonthIso = String.format(Locale.US, "%04d-%02d-%02d", year, month, lastDay);
 
-                    double saldoAtual = 0.0;
-                    double totalReceitas = 0.0;
-                    double totalDespesas = 0.0;
+                        double saldoAtual = 0.0;
+                        double totalReceitas = 0.0;
+                        double totalDespesas = 0.0;
 
-                    if (items != null) {
-                        for (int i = 0; i < items.length(); i++) {
-                            JSONObject item = items.optJSONObject(i);
-                            if (item == null) continue;
-
+                        for (JSONObject item : items) {
                             String type = item.optString("type", "expense");
                             String status = item.optString("status", "pending");
                             String date = item.optString("date", "");
                             double amount = item.optDouble("amount", 0.0);
+                            if (Double.isNaN(amount)) amount = 0.0;
 
-                            // Totais do mês atual
                             if (date.startsWith(currentYm)) {
                                 if ("income".equals(type)) {
                                     totalReceitas += amount;
@@ -138,7 +171,6 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
 
-                            // Saldo atual acumulado até o fim do mês corrente (somente concluídos)
                             if ("completed".equals(status) && !date.isEmpty() && date.compareTo(endOfMonthIso) <= 0) {
                                 if ("income".equals(type)) {
                                     saldoAtual += amount;
@@ -156,28 +188,35 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                                 }
                             }
                         }
+
+                        NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
+                        SimpleDateFormat sdfHora = new SimpleDateFormat("HH:mm", Locale.getDefault());
+                        sdfHora.setTimeZone(tz);
+                        String hora = sdfHora.format(new Date());
+                        String statusLabel = String.format(Locale.getDefault(), "%02d/%04d • às %s", month, year, hora);
+
+                        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                        prefs.edit()
+                                .putString("saldo", brl.format(saldoAtual))
+                                .putString("receitas", brl.format(totalReceitas))
+                                .putString("despesas", brl.format(totalDespesas))
+                                .putString("status", statusLabel)
+                                .apply();
                     }
-
-                    NumberFormat brl = NumberFormat.getCurrencyInstance(new Locale("pt", "BR"));
-                    String hora = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-                    String statusLabel = String.format(Locale.getDefault(), "%02d/%04d • às %s", month, year, hora);
-
-                    SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                    prefs.edit()
-                            .putString("saldo", brl.format(saldoAtual))
-                            .putString("receitas", brl.format(totalReceitas))
-                            .putString("despesas", brl.format(totalDespesas))
-                            .putString("status", statusLabel)
-                            .apply();
+                } else {
+                    errorNote = "Erro HTTP " + code;
                 }
             } catch (Exception e) {
-                // Em caso de falta de rede, mantém os últimos valores salvos em cache
+                errorNote = "Sem conexão";
             } finally {
                 if (conn != null) conn.disconnect();
                 AppWidgetManager manager = AppWidgetManager.getInstance(context);
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
                 for (int id : ids) {
-                    renderCachedViews(context, manager, id, null);
+                    renderCachedViews(context, manager, id, errorNote);
+                }
+                if (pendingResult != null) {
+                    pendingResult.finish();
                 }
             }
         }).start();
