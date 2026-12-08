@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.52 - 07/12/2026 23:05
+Versão Atual: V3.53 - 08/12/2026 08:49
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -210,8 +210,12 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     </div>
                 </div>
 
-                <!-- Filtro Integrante Mobile + Status Sync -->
-                <div class="flex items-center gap-2 order-2 md:order-3">
+                <!-- Botão Modo Privacidade (Olho) + Filtro Integrante Mobile + Status Sync -->
+                <div class="flex items-center gap-1.5 md:gap-2 order-2 md:order-3">
+                    <button type="button" @click="toggleHideValues()" :title="hideValues ? 'Mostrar valores' : 'Ocultar valores'" :class="hideValues ? 'bg-purple-600/25 border-purple-500/50 text-purple-300' : 'bg-[#1e1e26] border-[#2c2c35] text-gray-300 hover:text-white'" class="w-8 h-8 md:w-auto md:px-2.5 md:py-1 rounded-full border flex items-center justify-center gap-1.5 transition shrink-0">
+                        <i class="fa-solid text-xs" :class="hideValues ? 'fa-eye-slash' : 'fa-eye'"></i>
+                        <span class="hidden md:inline text-[11px] font-medium" x-text="hideValues ? 'Mostrar' : 'Ocultar'"></span>
+                    </button>
                     <select x-show="activeTab !== 'settings'" x-model="selectedOwner" class="md:hidden bg-[#1e1e26] border border-[#2c2c35] rounded-full px-2.5 py-1 text-xs text-gray-200 focus:outline-none">
                         <option value="Todos">Todos</option>
                         <option value="Paulo">Paulo</option>
@@ -1942,7 +1946,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <script>
         function financeApp() {
             return {
-                appVersion: 'V3.52 - 07/12/2026 23:05',
+                appVersion: 'V3.53 - 08/12/2026 08:49',
                 activeTab: 'dashboard',
                 isCapacitorNative: Boolean(
                     window.Capacitor && (
@@ -2227,8 +2231,9 @@ initForegroundPushListener() {
                 showDashExpenseList: false,
                 showDashIncomeList: false,
 
-                // Configuração de Zoom Local (somente neste aparelho)
+                // Configuração de Zoom Local e Modo Privacidade (somente neste aparelho)
                 localZoom: parseInt(localStorage.getItem('financas_alves_local_zoom') || '100', 10),
+                hideValues: localStorage.getItem('financas_alves_hide_values') === '1',
 
                 // Firebase Config Embutido
                 firebaseUrl: 'https://financas-paulo-isabela-default-rtdb.firebaseio.com',
@@ -2361,6 +2366,12 @@ initForegroundPushListener() {
                     if (persist) {
                         localStorage.setItem('financas_alves_local_zoom', String(clamped));
                     }
+                },
+
+                // Alternar Modo Privacidade (ocultar valores somente neste aparelho)
+                toggleHideValues() {
+                    this.hideValues = !this.hideValues;
+                    localStorage.setItem('financas_alves_hide_values', this.hideValues ? '1' : '0');
                 },
 
                 loadLocalData() {
@@ -3662,13 +3673,14 @@ initForegroundPushListener() {
                 openMonthlyClosingModal() {
                     const m = this.metrics;
                     const balance = m.totalReceitas - m.totalDespesas;
+                    const fmt = (v) => this.formatCurrencyRaw(v);
                     const topCats = this.expenseBreakdown.slice(0, 4)
-                        .map(c => `• ${c.name}: ${this.formatCurrency(c.total)} (${c.percent}%)`)
+                        .map(c => `• ${c.name}: ${fmt(c.total)} (${c.percent}%)`)
                         .join('\n');
 
                     const metasLines = this.categoryBudgetsStatus.length > 0
                         ? '\n🎯 *Metas:*\n' + this.categoryBudgetsStatus
-                            .map(b => `• ${b.category}: ${b.percent}% (${this.formatCurrency(b.spent)} / ${this.formatCurrency(b.limit)})`)
+                            .map(b => `• ${b.category}: ${b.percent}% (${fmt(b.spent)} / ${fmt(b.limit)})`)
                             .join('\n')
                         : '';
 
@@ -3678,9 +3690,9 @@ initForegroundPushListener() {
 
                     const text = [
                         `📊 *Fechamento Financeiro — ${this.formattedSelectedMonth}*`,
-                        `✅ Receitas: ${this.formatCurrency(m.totalReceitas)}`,
-                        `💸 Despesas: ${this.formatCurrency(m.totalDespesas)}`,
-                        `💰 Saldo do Mês: ${this.formatCurrency(balance)}`,
+                        `✅ Receitas: ${fmt(m.totalReceitas)}`,
+                        `💸 Despesas: ${fmt(m.totalDespesas)}`,
+                        `💰 Saldo do Mês: ${fmt(balance)}`,
                         topCats ? `\n📌 *Maiores Gastos:*\n${topCats}` : '',
                         metasLines,
                         coupleLines
@@ -4325,9 +4337,14 @@ initForegroundPushListener() {
                     return this.cards.find(c => c.id === id)?.name || 'Cartão';
                 },
 
-                formatCurrency(val) {
+                formatCurrencyRaw(val) {
                     const num = Number(val) || 0;
                     return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                },
+
+                formatCurrency(val) {
+                    if (this.hideValues) return 'R$ •••••';
+                    return this.formatCurrencyRaw(val);
                 },
 
                 formatDateHeader(dateStr) {
