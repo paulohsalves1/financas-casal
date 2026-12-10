@@ -1,19 +1,38 @@
-// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html, mude o número abaixo (ex.: v3.51 -> v3.52)
-const CACHE_NAME = 'financas-alves-v3.54-offline';
+// REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html ou qualquer arquivo em js/, incremente a versão abaixo
+const CACHE_NAME = 'financas-alves-v3.55-modular';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './sw.js',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './js/auth.js',
+  './js/config.js',
+  './js/navegacao.js',
+  './js/transacoes.js',
+  './js/cartoes.js',
+  './js/contas.js',
+  './js/planejamento-previsoes.js',
+  './js/casal-regras.js',
+  './js/importacao-backup.js',
+  './js/sync.js',
+  './js/push.js',
+  './js/utils-graficos.js',
+  './js/main.js',
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
   'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
   'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
-  'https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js'
+  'https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js',
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js',
+  'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js'
 ];
 
-// Suporte a Notificações Push em Segundo Plano (Firebase Cloud Messaging)
+// Suporte a Notificações Push em Segundo Plano (Firebase Cloud Messaging - Web/PWA)
 try {
   importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
   importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
@@ -91,12 +110,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Nunca servir cache estático para o Firebase Realtime Database
-  if (url.hostname.includes('firebaseio.com') || url.hostname.includes('firebasedatabase.app')) {
+  // Nunca servir cache estático para o Firebase Realtime Database ou Firebase Auth
+  if (
+    url.hostname.includes('firebaseio.com') ||
+    url.hostname.includes('firebasedatabase.app') ||
+    url.hostname.includes('googleapis.com')
+  ) {
     return;
   }
 
-  // Navegação (index.html): ignora cache HTTP do navegador/WebView para sempre buscar a versão mais nova no GitHub Pages
+  // Navegação (index.html): busca na rede ignorando cache HTTP para atualizar rápido, com fallback offline
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request, { cache: 'no-cache' })
@@ -116,7 +139,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Demais recursos estáticos: cache primeiro com atualização em segundo plano
+  // Módulos locais (./js/*.js): network-first com cache local para evitar mistura de versões entre módulos
+  if (url.origin === self.location.origin && url.pathname.includes('/js/')) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Demais recursos estáticos (CDNs, ícones, fontes): cache primeiro com atualização em segundo plano
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
