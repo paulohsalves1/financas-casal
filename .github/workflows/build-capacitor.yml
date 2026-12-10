@@ -40,7 +40,7 @@ jobs:
           else
             npm init -y && npm install @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2 @capacitor/local-notifications@6.1.2
           fi
-          npm run prepare-web || (mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true)
+          npm run prepare-web || (mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true && cp -r js www/ 2>/dev/null || true)
 
       - name: Gerar projeto Android nativo com Capacitor
         run: |
