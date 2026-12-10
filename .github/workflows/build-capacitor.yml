@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Código numérico da versão (ex: 6, 7...)'
+        description: 'Código numérico da versão (ex: 11, 12...)'
         required: true
-        default: '6'
+        default: '11'
       version_name:
-        description: 'Nome da versão (ex: 1.0.5)'
+        description: 'Nome da versão (ex: 1.1.0)'
         required: true
-        default: '1.0.5'
+        default: '1.1.0'
 
 jobs:
-  build-capacitor-apk:
+  build-apk:
     runs-on: ubuntu-latest
 
     steps:
@@ -26,102 +26,156 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Instalar dependências e preparar pasta www
-        run: |
-          if [ -f "package-lock.json" ] || [ -f "npm-shrinkwrap.json" ]; then
-            npm ci
-          elif [ -f "package.json" ]; then
-            npm install
-          else
-            npm init -y && npm install @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2 @capacitor/local-notifications@6.1.2
-          fi
-          npm run prepare-web || (mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true && cp -r js www/ 2>/dev/null || true)
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Gerar projeto Android nativo com Capacitor
+      - name: Instalar dependências e preparar projeto Android
         run: |
-          npx cap add android
+          npm install
+          npm run prepare-web
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
           npx cap sync android
 
-      - name: Configurar ícones, permissões, Widget nativo e versão
+      - name: Configurar Firebase (google-services.json) e Permissões de Alarme/Push
         run: |
-          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-            mkdir -p "android/app/src/main/res/$dir"
-            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
-            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
-            cp icon-512.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
-          done
+          if [ -f "google-services.json" ]; then
+            cp google-services.json android/app/google-services.json
+            echo "google-services.json copiado para android/app/"
+          else
+            echo "AVISO: google-services.json não encontrado na raiz!"
+          fi
 
-          if [ -d "native-widgets/java" ]; then
-            mkdir -p android/app/src/main/java
+          python3 - << 'EOF'
+          import os, re
+
+          # 1. Adicionar plugin com.google.gms.google-services no build.gradle raiz
+          root_gradle = "android/build.gradle"
+          if os.path.exists(root_gradle):
+              with open(root_gradle, "r", encoding="utf-8") as f:
+                  rg = f.read()
+              if "com.google.gms:google-services" not in rg:
+                  rg = rg.replace(
+                      "dependencies {",
+                      "dependencies {
+        classpath 'com.google.gms:google-services:4.4.2'",
+                      1
+                  )
+                  with open(root_gradle, "w", encoding="utf-8") as f:
+                      f.write(rg)
+
+          # 2. Aplicar plugin google-services e firebase-messaging no android/app/build.gradle
+          app_gradle = "android/app/build.gradle"
+          if os.path.exists(app_gradle):
+              with open(app_gradle, "r", encoding="utf-8") as f:
+                  ag = f.read()
+              if "com.google.gms.google-services" not in ag:
+                  ag += "
+apply plugin: 'com.google.gms.google-services'
+"
+              if "firebase-messaging" not in ag:
+                  ag = ag.replace(
+                      "dependencies {",
+                      "dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.0.3'",
+                      1
+                  )
+              with open(app_gradle, "w", encoding="utf-8") as f:
+                  f.write(ag)
+
+          # 3. Garantir permissões de alarme exato e notificações no AndroidManifest.xml
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  mf = f.read()
+              perms = [
+                  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+                  '<uses-permission android:name="android.permission.USE_EXACT_ALARM" />',
+                  '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
+                  '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+                  '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />'
+              ]
+              for p in perms:
+                  if p not in mf:
+                      mf = mf.replace("<application", f"    {p}
+
+    <application", 1)
+
+              # Canal padrão FCM para notificações em segundo plano
+              fcm_meta = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="financas_lembretes" />'
+              if fcm_meta not in mf:
+                  mf = mf.replace("</application>", f"        {fcm_meta}
+    </application>", 1)
+
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  f.write(mf)
+          EOF
+
+      - name: Copiar Recursos Nativos do Widget da Tela Inicial
+        run: |
+          if [ -d "native-widgets" ]; then
+            mkdir -p android/app/src/main/java/br/com/paulohsalves/financas
+            mkdir -p android/app/src/main/res/drawable
+            mkdir -p android/app/src/main/res/layout
+            mkdir -p android/app/src/main/res/xml
             cp -r native-widgets/java/* android/app/src/main/java/
+            cp -r native-widgets/res/drawable/* android/app/src/main/res/drawable/
+            cp -r native-widgets/res/layout/* android/app/src/main/res/layout/
+            cp -r native-widgets/res/xml/* android/app/src/main/res/xml/
+
+            python3 - << 'EOF'
+            manifest_path = "android/app/src/main/AndroidManifest.xml"
+            with open(manifest_path, "r", encoding="utf-8") as f:
+                mf = f.read()
+            receiver_xml = '''
+        <receiver
+            android:name=".FinancasWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_financas_info" />
+        </receiver>'''
+            if "FinancasWidgetProvider" not in mf:
+                mf = mf.replace("</application>", f"{receiver_xml}
+    </application>", 1)
+                with open(manifest_path, "w", encoding="utf-8") as f:
+                    f.write(mf)
+            EOF
           fi
-          if [ -d "native-widgets/res" ]; then
-            mkdir -p android/app/src/main/res
-            cp -r native-widgets/res/* android/app/src/main/res/
-          fi
 
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />|' "$MANIFEST"
-
-          sed -i 's|</application>|        <receiver android:name=".FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_TOGGLE_HIDE" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
-
-          sed -i "s/versionCode [0-9]*/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
-
-      - name: Conectar MainActivity ao Widget (Auth Bridge, Auto-refresh e Deep Link +)
+      - name: Conectar MainActivity ao Widget (Auto-refresh e Deep Link +)
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          echo "MainActivity encontrado: ${MAIN_ACT:-nenhum}"
           if [ -n "$MAIN_ACT" ]; then
-            python3 - << 'PYEOF' "$MAIN_ACT"
-          import sys
+            cat << 'EOF' > "$MAIN_ACT"
+          package br.com.paulohsalves.financas;
 
-          path = sys.argv[1]
-          with open(path, "r", encoding="utf-8") as f:
-              code = f.read()
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import com.getcapacitor.BridgeActivity;
 
-          if "import android.content.Intent;" not in code:
-              code = code.replace(
-                  "import com.getcapacitor.BridgeActivity;",
-                  "import android.content.Context;\nimport android.content.Intent;\nimport android.content.SharedPreferences;\nimport android.os.Bundle;\nimport android.webkit.JavascriptInterface;\nimport com.getcapacitor.BridgeActivity;",
-                  1
-              )
-
-          inject_methods = """
-              private class WidgetAuthBridge {
-                  @JavascriptInterface
-                  public void saveAuthTokens(String idToken, String refreshToken) {
-                      SharedPreferences prefs = getSharedPreferences(FinancasWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-                      prefs.edit()
-                              .putString("auth_id_token", idToken != null ? idToken : "")
-                              .putString("auth_refresh_token", refreshToken != null ? refreshToken : "")
-                              .apply();
-
-                      Intent refreshIntent = new Intent(MainActivity.this, FinancasWidgetProvider.class);
-                      refreshIntent.setAction(FinancasWidgetProvider.ACTION_REFRESH);
-                      sendBroadcast(refreshIntent);
-                  }
-
-                  @JavascriptInterface
-                  public void clearAuthTokens() {
-                      SharedPreferences prefs = getSharedPreferences(FinancasWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-                      prefs.edit()
-                              .remove("auth_id_token")
-                              .remove("auth_refresh_token")
-                              .apply();
-                  }
-              }
-
+          public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  if (this.bridge != null && this.bridge.getWebView() != null) {
-                      this.bridge.getWebView().addJavascriptInterface(new WidgetAuthBridge(), "AndroidWidgetBridge");
+                  WebView webView = getBridge().getWebView();
+                  if (webView != null) {
+                      webView.addJavascriptInterface(new WidgetAuthBridge(this), "AndroidWidgetBridge");
                   }
                   handleWidgetIntent(getIntent());
               }
@@ -134,69 +188,77 @@ jobs:
               }
 
               private void handleWidgetIntent(Intent intent) {
-                  if (intent != null && intent.getBooleanExtra("openNew", false)) {
-                      if (this.bridge != null && this.bridge.getWebView() != null) {
-                          this.bridge.getWebView().postDelayed(() -> {
-                              this.bridge.getWebView().evaluateJavascript(
-                                  "window.dispatchEvent(new CustomEvent('widget-open-new'));", null
-                              );
-                          }, 800);
+                  if (intent != null && "OPEN_NEW_TX".equals(intent.getAction())) {
+                      WebView webView = getBridge().getWebView();
+                      if (webView != null) {
+                          webView.postDelayed(() -> webView.evaluateJavascript(
+                              "window.dispatchEvent(new CustomEvent('widget-open-new'));", null
+                          ), 900);
                       }
                   }
               }
 
-              @Override
-              public void onPause() {
-                  super.onPause();
-                  Intent refreshIntent = new Intent(this, FinancasWidgetProvider.class);
-                  refreshIntent.setAction(FinancasWidgetProvider.ACTION_REFRESH);
-                  sendBroadcast(refreshIntent);
+              public static class WidgetAuthBridge {
+                  private final Context ctx;
+                  WidgetAuthBridge(Context c) { this.ctx = c.getApplicationContext(); }
+
+                  @JavascriptInterface
+                  public void saveAuthTokens(String idToken, String refreshToken) {
+                      SharedPreferences prefs = ctx.getSharedPreferences("FinancasWidgetPrefs", Context.MODE_PRIVATE);
+                      prefs.edit()
+                          .putString("idToken", idToken != null ? idToken : "")
+                          .putString("refreshToken", refreshToken != null ? refreshToken : "")
+                          .apply();
+                      Intent upd = new Intent(ctx, FinancasWidgetProvider.class);
+                      upd.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                      int[] ids = AppWidgetManager.getInstance(ctx).getAppWidgetIds(new ComponentName(ctx, FinancasWidgetProvider.class));
+                      upd.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids);
+                      ctx.sendBroadcast(upd);
+                  }
+
+                  @JavascriptInterface
+                  public void clearAuthTokens() {
+                      SharedPreferences prefs = ctx.getSharedPreferences("FinancasWidgetPrefs", Context.MODE_PRIVATE);
+                      prefs.edit().remove("idToken").remove("refreshToken").apply();
+                  }
               }
           }
-          """
-
-          if "WidgetAuthBridge" not in code:
-              idx = code.rfind("}")
-              if idx != -1:
-                  code = code[:idx] + inject_methods
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(code)
-          PYEOF
+          EOF
           fi
 
-      - name: Gerar Keystore e Compilar APK Assinado
+      - name: Configurar VersionCode e VersionName
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
+          sed -i "s/versionName ".*"/versionName "${{ github.event.inputs.version_name }}"/g" android/app/build.gradle
+
+      - name: Preparar Keystore de Assinatura
         run: |
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
           else
             keytool -genkeypair -v \
-              -keystore android.keystore \
+              -keystore android/app/release.keystore \
               -alias financas \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -storepass "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
-              -keypass "${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
+              -storepass "FinancasAlves2026" \
+              -keypass "FinancasAlves2026" \
               -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
           fi
 
+      - name: Compilar APK Release Assinado
+        run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
-
-          BUILD_TOOLS=$(ls -d ${ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
-          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks ../android.keystore \
-            --ks-key-alias financas \
-            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
-            --key-pass pass:"${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
-            --out ../Financas-Alves-Capacitor.apk \
-            app-release-aligned.apk
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=$(pwd)/app/release.keystore \
+            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
+            -Pandroid.injected.signing.key.alias=financas \
+            -Pandroid.injected.signing.key.password="${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}"
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
         with:
           name: Financas-Alves-Capacitor-APK
-          path: Financas-Alves-Capacitor.apk
+          path: android/app/build/outputs/apk/release/app-release.apk

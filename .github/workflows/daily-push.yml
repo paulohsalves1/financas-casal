@@ -1,55 +1,140 @@
-name: Notificacao Diaria Contas Pendentes
+name: Lembrete Diário de Vencimentos (Push FCM)
+
 on:
   schedule:
-    - cron: '0 11 * * *' # 11:00 UTC = 08:00 Horário de Brasília
-  workflow_dispatch: # Permite testar manualmente clicando em "Run workflow"
+    # 11:00 UTC = 08:00 Horário de Brasília (BRT)
+    - cron: '0 11 * * *'
+  workflow_dispatch:
 
 jobs:
-  send-push:
+  send-daily-reminders:
     runs-on: ubuntu-latest
+
     steps:
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Instalar firebase-admin
         run: npm install firebase-admin
 
-      - name: Verificar vencimentos e disparar Push
+      - name: Verificar vencimentos e disparar Push Notifications
         env:
-          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          node -e '
-          const admin = require("firebase-admin");
-          const sa = JSON.parse(process.env.SERVICE_ACCOUNT);
+          node - << 'EOF'
+          const admin = require('firebase-admin');
+
+          if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+            console.error('Secret FIREBASE_SERVICE_ACCOUNT não configurado.');
+            process.exit(1);
+          }
+
+          const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
           admin.initializeApp({
-            credential: admin.credential.cert(sa),
-            databaseURL: "https://financas-paulo-isabela-default-rtdb.firebaseio.com"
+            credential: admin.credential.cert(serviceAccount),
+            databaseURL: 'https://financas-paulo-isabela-default-rtdb.firebaseio.com'
           });
 
-          (async () => {
+          async function run() {
             const db = admin.database();
-            const [itemsSnap, tokensSnap] = await Promise.all([
-              db.ref("rooms/2325Ogros/items").once("value"),
-              db.ref("rooms/2325Ogros/pushTokens").once("value")
-            ]);
+            const roomSnap = await db.ref('rooms/2325Ogros').once('value');
+            const room = roomSnap.val();
 
-            const items = Object.values(itemsSnap.val() || {});
-            const tokensObj = tokensSnap.val() || {};
-            const tokens = Object.values(tokensObj).map(t => t.token).filter(Boolean);
-            if (!tokens.length) return console.log("Nenhum aparelho inscrito.");
+            if (!room || !room.pushTokens) {
+              console.log('Nenhum dispositivo inscrito em pushTokens.');
+              return;
+            }
 
-            const today = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
-            const dueToday = items.filter(i => i && i.status !== "completed" && i.date === today);
-            if (!dueToday.length) return console.log("Nenhuma conta vence hoje:", today);
+            const items = Array.isArray(room.items) ? room.items : Object.values(room.items || {});
+            // Data atual no fuso de Brasília (UTC-3)
+            const nowBr = new Date(Date.now() - 3 * 60 * 60 * 1000);
+            const todayStr = nowBr.toISOString().slice(0, 10);
 
-            const total = dueToday.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
-            const nomes = dueToday.slice(0, 2).map(i => i.description || i.title).join(", ");
-            const body = dueToday.length === 1
-              ? `Hoje vence: ${nomes} (R$ ${total.toFixed(2).replace(".", ",")})`
-              : `${dueToday.length} contas vencem hoje (${nomes}...) • Total R$ ${total.toFixed(2).replace(".", ",")}`;
+            const dueToday = [];
+            const overdue = [];
 
-            const res = await admin.messaging().sendEachForMulticast({
+            for (const tx of items) {
+              if (!tx || tx.status === 'completed' || tx.type !== 'expense' || !tx.date) continue;
+              if (tx.date === todayStr) dueToday.push(tx);
+              else if (tx.date < todayStr) overdue.push(tx);
+            }
+
+            if (dueToday.length === 0 && overdue.length === 0) {
+              console.log(`Nenhuma conta vencendo hoje (${todayStr}) ou atrasada.`);
+              return;
+            }
+
+            const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            const totalToday = dueToday.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+            const totalOverdue = overdue.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+
+            let title = 'Finanças Alves • Lembrete Diário';
+            const parts = [];
+
+            if (dueToday.length > 0 && overdue.length > 0) {
+              title = `🔔 ${dueToday.length} vence(m) hoje e ${overdue.length} atrasada(s)`;
+              parts.push(`Hoje (${fmt(totalToday)}): ${dueToday.slice(0, 2).map(i => i.description).join(', ')}`);
+              parts.push(`Atrasadas (${fmt(totalOverdue)}): ${overdue.slice(0, 2).map(i => i.description).join(', ')}`);
+            } else if (dueToday.length > 0) {
+              title = `🔔 ${dueToday.length} conta(s) vence(m) hoje (${fmt(totalToday)})`;
+              parts.push(dueToday.slice(0, 4).map(i => `${i.description} (${fmt(i.amount)})`).join(' • '));
+            } else {
+              title = `⚠️ ${overdue.length} conta(s) atrasada(s) (${fmt(totalOverdue)})`;
+              parts.push(overdue.slice(0, 4).map(i => `${i.description} (${fmt(i.amount)})`).join(' • '));
+            }
+
+            const body = parts.join(' | ');
+            const tokenEntries = Object.entries(room.pushTokens);
+            const tokens = tokenEntries.map(([, v]) => v && v.token).filter(Boolean);
+
+            if (!tokens.length) {
+              console.log('Lista de tokens vazia.');
+              return;
+            }
+
+            const response = await admin.messaging().sendEachForMulticast({
               tokens,
-              notification: { title: "🔔 Contas vencendo hoje", body },
-              webpush: { fcmOptions: { link: "https://paulohsalves1.github.io/financas-casal/" } }
+              notification: { title, body },
+              data: {
+                title,
+                body,
+                url: 'https://paulohsalves1.github.io/financas-casal/'
+              },
+              android: {
+                priority: 'high',
+                notification: {
+                  channelId: 'financas_lembretes',
+                  sound: 'default'
+                }
+              },
+              webpush: {
+                notification: {
+                  icon: 'https://paulohsalves1.github.io/financas-casal/icon-192.png',
+                  badge: 'https://paulohsalves1.github.io/financas-casal/icon-192.png'
+                }
+              }
             });
-            console.log("Enviados:", res.successCount, "Falhas:", res.failureCount);
-          })();
-          '
+
+            console.log(`Enviados: ${response.successCount} | Falhas: ${response.failureCount}`);
+
+            // Remove tokens expirados/inválidos automaticamente
+            for (let i = 0; i < response.responses.length; i++) {
+              const r = response.responses[i];
+              if (!r.success && r.error) {
+                const code = r.error.code || '';
+                if (code.includes('registration-token-not-registered') || code.includes('invalid-argument')) {
+                  const badKey = tokenEntries[i][0];
+                  await db.ref(`rooms/2325Ogros/pushTokens/${badKey}`).remove();
+                  console.log(`Token inválido removido: ${badKey}`);
+                }
+              }
+            }
+          }
+
+          run().then(() => process.exit(0)).catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
