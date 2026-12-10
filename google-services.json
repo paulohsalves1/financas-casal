@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "851470825434",
+    "firebase_url": "https://financas-paulo-isabela-default-rtdb.firebaseio.com",
+    "project_id": "financas-paulo-isabela",
+    "storage_bucket": "financas-paulo-isabela.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:851470825434:android:ed04b8489fd520db0cf2e3",
+        "android_client_info": {
+          "package_name": "br.com.paulohsalves.financas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCYdekvDQVSQb10ftBVgS2gBY32ivkB1J4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
