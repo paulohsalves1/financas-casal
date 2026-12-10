@@ -8,7 +8,8 @@
   "dependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/core": "^6.1.2",
-    "@capacitor/local-notifications": "^6.1.2"
+    "@capacitor/local-notifications": "^6.1.2",
+    "@capacitor/push-notifications": "^6.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.1.2"
