@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Controle Financeiro - Família Alves",
   "scripts": {
-    "prepare-web": "rm -rf www && mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true"
+    "prepare-web": "rm -rf www && mkdir -p www && cp index.html manifest.webmanifest sw.js icon-192.png icon-512.png www/ 2>/dev/null || true && cp -r js www/ 2>/dev/null || true"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
