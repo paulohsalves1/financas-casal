@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.56 - 11/12/2026 07:40
+Versão Atual: V3.58 - 11/12/2026 07:59
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -1324,29 +1324,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <div class="flex items-center justify-between gap-3">
                             <div>
                                 <p class="text-[11px] font-semibold text-gray-200">Horário diário dos avisos locais</p>
-                                <p class="text-[10px] text-gray-400">Alarme exato Android (mesmo offline e fechado)</p>
+                                <p class="text-[10px] text-gray-400">Lembretes nativos do Android (funcionam offline)</p>
                             </div>
                             <input type="time" x-model="notifTime" @change="updateNotifTime()" class="bg-[#121216] border border-[#2c2c35] rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500">
-                        </div>
-
-                        <div class="flex items-center justify-between gap-2 bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2">
-                            <div class="text-[11px] text-gray-300">
-                                <span class="font-semibold text-purple-300" x-text="scheduledRemindersCount + ' lembrete(s) ativo(s)'"></span>
-                                <span class="text-gray-400 block text-[10px]" x-text="nextReminderSummary || 'Nenhum vencimento pendente nos próximos 60 dias'"></span>
-                            </div>
-                            <button @click="refreshScheduledCount()" type="button" class="px-2.5 py-1 rounded-lg bg-[#252530] hover:bg-[#30303e] text-[10px] font-semibold text-gray-200 shrink-0">
-                                Verificar
-                            </button>
-                        </div>
-
-                        <div class="flex items-center justify-between gap-2 bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2">
-                            <div class="text-[11px] text-gray-300">
-                                <span class="font-semibold text-emerald-300">Push Remoto (Nuvem 08:00)</span>
-                                <span class="text-gray-400 block text-[10px]" x-text="fcmRemoteStatus"></span>
-                            </div>
-                            <button @click="registerNativeFcmPush(true)" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 border border-emerald-500/40 hover:bg-emerald-600/30 text-[10px] font-semibold text-emerald-300 shrink-0">
-                                Sincronizar Push
-                            </button>
                         </div>
                     </div>
                 </div>
