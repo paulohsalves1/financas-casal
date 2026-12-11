@@ -41,6 +41,8 @@ window.FinancasModules['sync'] = {
                     localStorage.setItem('financas_alves_favorites', JSON.stringify(this.quickFavorites));
                     localStorage.setItem('financas_alves_cat_rules', JSON.stringify(this.customCategoryRules));
                     localStorage.setItem('financas_alves_couple_split', this.coupleSplitMode || 'equal');
+                    // Mantém os lembretes nativos do Android em dia com as contas salvas/alteradas
+                    if (typeof this.scheduleNativeReminderResync === 'function') this.scheduleNativeReminderResync();
                     if (pushCloud) {
                         this.lastUpdatedAt = Date.now();
                         localStorage.setItem('financas_alves_updated_at', String(this.lastUpdatedAt));

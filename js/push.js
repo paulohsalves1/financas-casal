@@ -92,10 +92,51 @@ window.FinancasModules['push'] = {
         }
     },
 
+    // Controle interno do reagendamento (evita execuções simultâneas e rajadas)
+    _remindersSyncing: false,
+    _remindersResyncPending: false,
+    _remindersWelcomePending: false,
+    _remindersDebounceTimer: null,
+    _lastRemindersSyncAt: 0,
+    _nativeReminderListenersBound: false,
+
+    // Reagenda os lembretes nativos; se já houver um reagendamento em andamento, enfileira só mais um
     async syncNativeLocalReminders(showWelcome = false) {
         const localNotif = this.getNativeLocalNotifications();
         if (!localNotif || !this.nativeNotifEnabled) return;
 
+        if (this._remindersSyncing) {
+            this._remindersResyncPending = true;
+            if (showWelcome) this._remindersWelcomePending = true;
+            return;
+        }
+
+        this._remindersSyncing = true;
+        try {
+            await this._executeNativeReminderSync(localNotif, showWelcome);
+        } finally {
+            this._remindersSyncing = false;
+            this._lastRemindersSyncAt = Date.now();
+        }
+
+        if (this._remindersResyncPending) {
+            const welcome = this._remindersWelcomePending;
+            this._remindersResyncPending = false;
+            this._remindersWelcomePending = false;
+            await this.syncNativeLocalReminders(welcome);
+        }
+    },
+
+    // Agenda um reagendamento com atraso (agrupa várias alterações seguidas em uma só execução)
+    scheduleNativeReminderResync(delayMs = 1500) {
+        if (!this.nativeNotifEnabled || !this.isCapacitorNative) return;
+        clearTimeout(this._remindersDebounceTimer);
+        this._remindersDebounceTimer = setTimeout(() => {
+            this.syncNativeLocalReminders(false);
+        }, delayMs);
+    },
+
+    async _executeNativeReminderSync(localNotif, showWelcome = false) {
         try {
             const perm = await localNotif.checkPermissions();
             if (perm.display !== 'granted') return;
@@ -263,6 +304,19 @@ window.FinancasModules['push'] = {
 
     initForegroundPushListener() {
         try {
+            // Reagenda os lembretes nativos ao autenticar e sempre que o app volta para o primeiro plano
+            if (this.isCapacitorNative && !this._nativeReminderListenersBound) {
+                this._nativeReminderListenersBound = true;
+                window.addEventListener('firebase-auth-ready', () => {
+                    this.scheduleNativeReminderResync(500);
+                });
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState !== 'visible') return;
+                    if (Date.now() - this._lastRemindersSyncAt < 60000) return;
+                    this.scheduleNativeReminderResync(500);
+                });
+            }
+
             if (!('Notification' in window) || typeof firebase === 'undefined') return;
             const firebaseConfig = {
                 apiKey: "AIzaSyBODcAfLJ1gOw35KgYNPw8TTwP9XO2rbCI",

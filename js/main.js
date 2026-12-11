@@ -20,7 +20,6 @@ function financeApp() {
                     this.$watch('selectedYear', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('isAnnualView', () => this.$nextTick(() => this.renderCharts()));
                     this.$watch('selectedOwner', () => this.$nextTick(() => this.renderCharts()));
-                    this.syncNativeLocalReminders(false);
                     this.$nextTick(() => this.renderCharts());
                 }
     };
