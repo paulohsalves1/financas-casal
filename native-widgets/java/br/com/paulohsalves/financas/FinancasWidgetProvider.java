@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.util.Base64;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -17,6 +18,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.text.NumberFormat;
@@ -40,6 +42,34 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     private static final String FIREBASE_API_KEY = "AIzaSyBODcAfLJ1gOw35KgYNPw8TTwP9XO2rbCI";
     private static final String FIREBASE_ENDPOINT =
             "https://financas-paulo-isabela-default-rtdb.firebaseio.com/rooms/2325Ogros.json";
+
+    // O Android encerra o processo do widget se o trabalho passar de ~10 s; por isso todo o ciclo
+    // (renovar login + baixar dados) tem um orçamento total de 8 s.
+    private static final long TOTAL_BUDGET_MS = 8000L;
+    private static final long STALE_RUN_MS = 12000L;
+    private static volatile long runningSince = 0L;
+
+    private static int timeoutFor(long deadline, int maxMs) throws SocketTimeoutException {
+        long left = deadline - System.currentTimeMillis();
+        if (left < 300L) throw new SocketTimeoutException("orçamento de tempo esgotado");
+        return (int) Math.min((long) maxMs, left);
+    }
+
+    private static boolean isTokenFresh(String jwt) {
+        try {
+            if (jwt == null || jwt.trim().isEmpty()) return false;
+            String[] parts = jwt.split("\\.");
+            if (parts.length < 2) return false;
+            String payload = parts[1];
+            while (payload.length() % 4 != 0) payload += "=";
+            byte[] decoded = Base64.decode(payload, Base64.URL_SAFE);
+            JSONObject json = new JSONObject(new String(decoded, "UTF-8"));
+            long expMs = json.optLong("exp", 0L) * 1000L;
+            return expMs - System.currentTimeMillis() > 120000L;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -134,10 +164,15 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static String obtainFreshIdToken(Context context) {
+    private static String obtainFreshIdToken(Context context, long deadline) throws SocketTimeoutException {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String refreshToken = prefs.getString("auth_refresh_token", "");
         String cachedIdToken = prefs.getString("auth_id_token", "");
+
+        // Token do app ainda válido (o app renova a cada hora): usa direto e economiza uma ida à rede
+        if (isTokenFresh(cachedIdToken)) {
+            return cachedIdToken;
+        }
 
         if (refreshToken == null || refreshToken.trim().isEmpty()) {
             return (cachedIdToken != null && !cachedIdToken.trim().isEmpty()) ? cachedIdToken : null;
@@ -150,8 +185,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
             tokenConn.setRequestMethod("POST");
             tokenConn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
             tokenConn.setDoOutput(true);
-            tokenConn.setConnectTimeout(8000);
-            tokenConn.setReadTimeout(8000);
+            tokenConn.setConnectTimeout(timeoutFor(deadline, 3000));
+            tokenConn.setReadTimeout(timeoutFor(deadline, 3500));
 
             String body = "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8");
             try (OutputStream os = tokenConn.getOutputStream()) {
@@ -179,6 +214,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                     return newIdToken;
                 }
             }
+        } catch (SocketTimeoutException timeout) {
+            throw timeout;
         } catch (Exception ignored) {
         } finally {
             if (tokenConn != null) tokenConn.disconnect();
@@ -227,11 +264,20 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
     }
 
     private static void fetchAndRefresh(final Context context, final PendingResult pendingResult) {
+        // Já existe uma atualização em andamento: não empilha outra (ela mesma redesenha o widget ao terminar)
+        long startedAt = System.currentTimeMillis();
+        if (runningSince != 0L && startedAt - runningSince < STALE_RUN_MS) {
+            if (pendingResult != null) pendingResult.finish();
+            return;
+        }
+        runningSince = startedAt;
+
         new Thread(() -> {
             HttpURLConnection conn = null;
             String errorNote = null;
+            final long deadline = System.currentTimeMillis() + TOTAL_BUDGET_MS;
             try {
-                String idToken = obtainFreshIdToken(context);
+                String idToken = obtainFreshIdToken(context, deadline);
                 if (idToken == null || idToken.isEmpty()) {
                     errorNote = "Abra o app para logar";
                 } else {
@@ -243,8 +289,8 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setRequestMethod("GET");
                     conn.setUseCaches(false);
-                    conn.setConnectTimeout(8000);
-                    conn.setReadTimeout(8000);
+                    conn.setConnectTimeout(timeoutFor(deadline, 3500));
+                    conn.setReadTimeout(timeoutFor(deadline, 5000));
 
                     int code = conn.getResponseCode();
                     if (code == 200) {
@@ -253,6 +299,10 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         String line;
                         while ((line = reader.readLine()) != null) {
                             sb.append(line);
+                            if (System.currentTimeMillis() > deadline + 1500L) {
+                                reader.close();
+                                throw new SocketTimeoutException("download demorou demais");
+                            }
                         }
                         reader.close();
 
@@ -375,9 +425,14 @@ public class FinancasWidgetProvider extends AppWidgetProvider {
                         errorNote = "Erro HTTP " + code;
                     }
                 }
-            } catch (Exception e) {
+            } catch (SocketTimeoutException e) {
+                errorNote = "Conexão lenta (toque em ↻)";
+            } catch (java.io.IOException e) {
                 errorNote = "Sem conexão";
+            } catch (Throwable e) {
+                errorNote = "Erro ao atualizar";
             } finally {
+                runningSince = 0L;
                 if (conn != null) conn.disconnect();
                 AppWidgetManager manager = AppWidgetManager.getInstance(context);
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, FinancasWidgetProvider.class));
