@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.60 - 11/12/2026 08:44
+Versão Atual: V3.61 - 11/12/2026 11:45
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -84,7 +84,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 <body class="min-h-screen flex flex-col md:flex-row bg-[#121216] text-gray-100 pb-20 md:pb-0" x-data="financeApp()" x-init="initApp()">
 
     <!-- ==================== TELA DE BLOQUEIO / LOGIN (E-MAIL E SENHA) ==================== -->
-    <div id="auth-lock-screen" style="position:fixed;inset:0;z-index:99999;background:#121216;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <div id="auth-lock-screen" style="position:fixed;inset:0;z-index:99999;background:#121216;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
         <div style="width:100%;max-width:360px;background:#1a1a20;padding:30px 24px;border-radius:20px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.6);border:1px solid #2c2c35;">
             <div style="width:48px;height:48px;margin:0 auto 14px;border-radius:14px;background:linear-gradient(135deg,#a855f7,#6b21a8);display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;">
                 <i class="fa-solid fa-lock"></i>
@@ -103,6 +103,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     <input type="password" id="login-senha" required autocomplete="current-password" placeholder="••••••••"
                         style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid #2c2c35;background:#121216;color:#fff;font-size:0.92rem;outline:none;">
                 </div>
+                <p style="margin:0;font-size:0.74rem;color:#9ca3af;text-align:center;">
+                    <i class="fa-solid fa-shield-halved" style="color:#a855f7;margin-right:4px;"></i>
+                    Sessão mantida automaticamente até você clicar em Sair.
+                </p>
                 <p id="login-erro" style="display:none;margin:0;padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.15);color:#f87171;font-size:0.8rem;text-align:center;"></p>
                 <button type="submit" id="btn-login-submit"
                     style="margin-top:4px;padding:12px;border:none;border-radius:12px;background:#9333ea;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;">
@@ -1351,6 +1355,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-white">Conta Conectada</p>
                             <p id="logged-user-email" class="text-[11px] text-gray-400 truncate">Autenticado via Firebase</p>
+                            <p class="text-[10px] text-gray-500">Login automático ativo até você clicar em Sair</p>
                         </div>
                     </div>
                     <button type="button" onclick="sairDoApp()" class="px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 text-xs font-semibold shrink-0">
@@ -2001,6 +2006,55 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
             </div>
         </div>
     </div>
+
+    <!-- ==================== GARANTIA DE PERSISTÊNCIA LOCAL & CONTROLE DE LOGIN/LOGOUT ==================== -->
+    <script>
+        (function() {
+            function configurarPersistenciaELogin() {
+                if (typeof firebase === 'undefined' || !firebase.apps || !firebase.apps.length) return;
+                try {
+                    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+                } catch (e) {}
+
+                const originalLogin = window.fazerLoginFirebase;
+                window.fazerLoginFirebase = async function(event) {
+                    if (event && event.preventDefault) event.preventDefault();
+                    try {
+                        await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+                    } catch (e) {}
+                    if (typeof originalLogin === 'function') {
+                        return originalLogin(event);
+                    }
+                };
+
+                const originalSair = window.sairDoApp;
+                window.sairDoApp = async function() {
+                    try {
+                        if (window.AndroidWidgetBridge && typeof window.AndroidWidgetBridge.clearAuthTokens === 'function') {
+                            window.AndroidWidgetBridge.clearAuthTokens();
+                        }
+                        if (typeof originalSair === 'function') {
+                            await originalSair();
+                        } else {
+                            await firebase.auth().signOut();
+                        }
+                    } finally {
+                        const lockScreen = document.getElementById('auth-lock-screen');
+                        const senhaInput = document.getElementById('login-senha');
+                        if (senhaInput) senhaInput.value = '';
+                        if (lockScreen) lockScreen.style.display = 'flex';
+                    }
+                };
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', configurarPersistenciaELogin);
+            } else {
+                configurarPersistenciaELogin();
+            }
+            window.addEventListener('load', configurarPersistenciaELogin);
+        })();
+    </script>
 
     <!-- ==================== MÓDULOS JAVASCRIPT DO APLICATIVO ==================== -->
     <script src="js/auth.js"></script>
