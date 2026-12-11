@@ -81,7 +81,7 @@ window.FinancasModules['push'] = {
                         title: 'Finanças Alves ✅',
                         body: `Teste concluído! Seus lembretes estão ativos para às ${this.notifTime}.`,
                         channelId: 'financas_lembretes',
-                        schedule: { at: new Date(Date.now() + 2000) }
+                        schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
                     }
                 ]
             });
@@ -89,6 +89,65 @@ window.FinancasModules['push'] = {
         } catch (err) {
             console.error(err);
             alert('Erro ao testar notificação nativa: ' + (err.message || err));
+        }
+    },
+
+    // null = não verificado/indisponível; true = alarmes exatos liberados; false = bloqueados no Android
+    exactAlarmGranted: null,
+
+    async refreshExactAlarmStatus(localNotif) {
+        try {
+            const ln = localNotif || this.getNativeLocalNotifications();
+            if (!ln || typeof ln.checkExactNotificationSetting !== 'function') return;
+            const st = await ln.checkExactNotificationSetting();
+            this.exactAlarmGranted = Boolean(st && st.exact_alarm === 'granted');
+        } catch (e) {
+            this.exactAlarmGranted = null;
+        }
+    },
+
+    async openExactAlarmSettings() {
+        const ln = this.getNativeLocalNotifications();
+        if (!ln) return;
+        try {
+            if (typeof ln.changeExactNotificationSetting === 'function') {
+                await ln.changeExactNotificationSetting();
+            } else {
+                alert('Abra Configurações do Android > Aplicativos > Finanças Alves > Alarmes e lembretes e permita.');
+            }
+        } catch (e) {
+            alert('Abra Configurações do Android > Aplicativos > Finanças Alves > Alarmes e lembretes e permita.');
+        }
+    },
+
+    // Teste real de segundo plano: agenda para daqui a 1 minuto, com o app fechado e a tela bloqueada
+    async testBackgroundNotification() {
+        const localNotif = this.getNativeLocalNotifications();
+        if (!localNotif) {
+            alert('O teste nativo está disponível apenas dentro do aplicativo APK instalado no Android.');
+            return;
+        }
+        try {
+            const perm = await localNotif.requestPermissions();
+            if (perm.display !== 'granted') {
+                alert('Permissão de notificação negada nas configurações do Android.');
+                return;
+            }
+            await this.ensureNativeNotificationChannel(localNotif);
+            await localNotif.schedule({
+                notifications: [{
+                    id: 999902,
+                    title: 'Finanças Alves ✅',
+                    body: 'Teste em segundo plano funcionou! Os lembretes chegam com o app fechado.',
+                    channelId: 'financas_lembretes',
+                    schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true }
+                }]
+            });
+            await this.refreshExactAlarmStatus(localNotif);
+            alert('Teste agendado para daqui a 1 minuto. Agora FECHE o app, bloqueie a tela e aguarde. Se a notificação chegar, está tudo certo.');
+        } catch (err) {
+            console.error(err);
+            alert('Erro ao agendar o teste: ' + (err.message || err));
         }
     },
 
@@ -143,15 +202,9 @@ window.FinancasModules['push'] = {
 
             await this.ensureNativeNotificationChannel(localNotif);
 
-            let useExactIdle = true;
-            if (typeof localNotif.checkExactNotificationSetting === 'function') {
-                try {
-                    const exactStatus = await localNotif.checkExactNotificationSetting();
-                    useExactIdle = exactStatus && exactStatus.exact_alarm === 'granted';
-                } catch (e) {
-                    useExactIdle = false;
-                }
-            }
+            // Sempre usa allowWhileIdle: acorda o aparelho mesmo em economia de energia (Doze).
+            // Sem a permissão de alarme exato o Android pode atrasar alguns minutos, mas entrega com o app fechado.
+            await this.refreshExactAlarmStatus(localNotif);
 
             // Cancela agendamentos anteriores para evitar duplicidade
             const pending = await localNotif.getPending();
@@ -178,9 +231,7 @@ window.FinancasModules['push'] = {
                 }
             });
 
-            const buildSchedule = (dateObj) => (
-                useExactIdle ? { at: dateObj, allowWhileIdle: true } : { at: dateObj }
-            );
+            const buildSchedule = (dateObj) => ({ at: dateObj, allowWhileIdle: true });
 
             const notificationsToSchedule = [];
             let seqId = 1001;
@@ -191,26 +242,20 @@ window.FinancasModules['push'] = {
                     title: 'Finanças Alves ✅',
                     body: `Notificações ativadas! Avisaremos sobre vencimentos todos os dias às ${this.notifTime}.`,
                     channelId: 'financas_lembretes',
-                    schedule: { at: new Date(Date.now() + 2000) }
+                    schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
                 });
             }
 
-            // Lembrete consolidado para contas atrasadas
-            if (overdueItems.length > 0) {
-                let nextOverdueAlert = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
-                if (nextOverdueAlert.getTime() <= Date.now() + 5000) {
-                    nextOverdueAlert = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, hh, mm, 0);
-                }
-                const totalOverdue = overdueItems.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
-                const sampleNames = overdueItems.slice(0, 3).map(i => i.description).join(', ');
-                notificationsToSchedule.push({
-                    id: seqId++,
-                    title: `⚠️ ${overdueItems.length} conta(s) atrasada(s) (${this.formatCurrency(totalOverdue)})`,
-                    body: overdueItems.length > 3 ? `${sampleNames} e mais ${overdueItems.length - 3}...` : sampleNames,
-                    channelId: 'financas_lembretes',
-                    schedule: buildSchedule(nextOverdueAlert)
-                });
-            }
+            // Lembrete diário fixo: repete sozinho todo dia no horário escolhido, mesmo que o app não seja aberto
+            notificationsToSchedule.push({
+                id: 1000,
+                title: '🔔 Hora de conferir suas contas',
+                body: overdueItems.length > 0
+                    ? 'Abra o Finanças Alves para ver os vencimentos e as contas atrasadas.'
+                    : 'Abra o Finanças Alves e confira se há contas pendentes.',
+                channelId: 'financas_lembretes',
+                schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true }
+            });
 
             // Lembretes por data de vencimento (hoje e próximos 30 dias)
             Object.keys(byDate).sort().forEach(dateStr => {
