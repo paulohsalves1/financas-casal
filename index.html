@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.58 - 11/12/2026 07:59
+Versão Atual: V3.59 - 11/12/2026 08:22
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -1314,6 +1314,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                             <button x-show="nativeNotifEnabled || isCapacitorNative" @click="testNativeNotification()" type="button" class="px-2.5 py-2 rounded-xl bg-[#252530] hover:bg-[#30303e] border border-[#2c2c35] text-gray-200 text-xs font-semibold">
                                 Testar
                             </button>
+                            <button x-show="nativeNotifEnabled || isCapacitorNative" @click="testBackgroundNotification()" type="button" class="px-2.5 py-2 rounded-xl bg-[#252530] hover:bg-[#30303e] border border-[#2c2c35] text-gray-200 text-xs font-semibold">
+                                Testar em 1 min
+                            </button>
                             <button @click="enablePushNotifications()" type="button" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
                                 Ativar neste celular
                             </button>
@@ -1327,6 +1330,15 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 <p class="text-[10px] text-gray-400">Lembretes nativos do Android (funcionam offline)</p>
                             </div>
                             <input type="time" x-model="notifTime" @change="updateNotifTime()" class="bg-[#121216] border border-[#2c2c35] rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div x-show="exactAlarmGranted === false" class="flex items-center justify-between gap-2 bg-[#121216] border border-amber-500/40 rounded-xl px-3 py-2">
+                            <div class="text-[11px] text-amber-300">
+                                <span class="font-semibold">Alarmes e lembretes bloqueados</span>
+                                <span class="text-gray-400 block text-[10px]">O aviso pode atrasar alguns minutos. Libere para chegar na hora exata.</span>
+                            </div>
+                            <button @click="openExactAlarmSettings()" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 hover:bg-amber-500/30 text-[10px] font-semibold text-amber-300 shrink-0">
+                                Liberar
+                            </button>
                         </div>
                     </div>
                 </div>
