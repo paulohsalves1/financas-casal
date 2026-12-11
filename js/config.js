@@ -3,7 +3,7 @@
 // ============================================================================
 window.FinancasModules = window.FinancasModules || {};
 window.FinancasModules['config'] = {
-    appVersion: 'V3.59 - 11/12/2026 08:22',
+    appVersion: 'V3.60 - 11/12/2026 08:44',
 
     monthShortNames: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
 
