@@ -168,14 +168,14 @@ jobs:
 
       - name: Compilar APK assinado (keystore fixa dos secrets)
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_SENHA }}
+          KEY_PASSWORD: ${{ secrets.KEY_SENHA }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           for v in KEYSTORE_B64 KEYSTORE_PASSWORD; do
             if [ -z "${!v}" ]; then
-              echo "::error::Secret ausente. Crie ANDROID_KEYSTORE_BASE64 e KEYSTORE_PASSWORD em Settings > Secrets and variables > Actions."
+              echo "::error::Secret ausente. Crie KEYSTORE_BASE64 e KEYSTORE_SENHA em Settings > Secrets and variables > Actions."
               exit 1
             fi
           done
