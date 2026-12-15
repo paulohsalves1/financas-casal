@@ -1,0 +1,21 @@
+name: Listar alias da keystore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  listar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Listar alias
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_SENHA }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets KEYSTORE_BASE64 e KEYSTORE_SENHA nao encontrados neste repositorio."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > chave.jks
+          keytool -list -keystore chave.jks -storepass "$KEYSTORE_PASSWORD" 2>&1 | grep -E "Keystore type|entry|PrivateKeyEntry|trustedCertEntry|error|incorrect" || true
+          rm -f chave.jks
