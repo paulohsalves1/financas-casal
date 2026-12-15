@@ -70,6 +70,8 @@ jobs:
 
           sed -i 's|</application>|        <receiver android:name="br.com.paulohsalves.financas.FinancasWidgetProvider" android:exported="true" android:label="Finanças Alves">\n            <intent-filter>\n                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_REFRESH" />\n                <action android:name="br.com.paulohsalves.financas.ACTION_WIDGET_TOGGLE_HIDE" />\n            </intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_financas_info" />\n        </receiver>\n    </application>|' "$MANIFEST"
 
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' "$MANIFEST"
+
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.event.inputs.version_code }}/g" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"${{ github.event.inputs.version_name }}\"/g" android/app/build.gradle
 
@@ -164,21 +166,31 @@ jobs:
           PYEOF
           fi
 
-      - name: Gerar Keystore e Compilar APK Assinado
+      - name: Compilar APK assinado (keystore fixa dos secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android.keystore
-          else
-            keytool -genkeypair -v \
-              -keystore android.keystore \
-              -alias financas \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass "${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
-              -keypass "${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
-              -dname "CN=Paulo Alves, OU=Financas, O=Financas Alves, L=Aracatuba, ST=SP, C=BR"
+          for v in KEYSTORE_B64 KEYSTORE_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret ausente. Crie ANDROID_KEYSTORE_BASE64 e KEYSTORE_PASSWORD em Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+          KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          echo "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > android.keystore
+
+          # Alias: usa o secret KEY_ALIAS se existir; senao descobre na propria keystore
+          if [ -z "$KEY_ALIAS" ]; then
+            KEY_ALIAS=$(keytool -list -keystore android.keystore -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | grep -m1 "PrivateKeyEntry" | cut -d, -f1)
           fi
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Nao consegui ler a keystore. Verifique se KEYSTORE_BASE64 esta completo e se KEYSTORE_SENHA esta correta."
+            exit 1
+          fi
+          echo "Alias da chave: $KEY_ALIAS"
 
           cd android
           chmod +x gradlew
@@ -188,11 +200,13 @@ jobs:
           "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
             --ks ../android.keystore \
-            --ks-key-alias financas \
-            --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD || 'FinancasAlves2026' }}" \
-            --key-pass pass:"${{ secrets.KEY_PASSWORD || 'FinancasAlves2026' }}" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
             --out ../Financas-Alves-Capacitor.apk \
             app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --print-certs ../Financas-Alves-Capacitor.apk | head -3
+          rm -f ../android.keystore
 
       - name: Disponibilizar APK para Download
         uses: actions/upload-artifact@v4
