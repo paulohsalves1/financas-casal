@@ -13,5 +13,11 @@
     "allowNavigation": [
       "paulohsalves1.github.io"
     ]
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_financas",
+      "iconColor": "#7C3AED"
+    }
   }
 }
