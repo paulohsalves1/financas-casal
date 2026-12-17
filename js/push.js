@@ -81,6 +81,7 @@ window.FinancasModules['push'] = {
                         title: 'Finanças Alves ✅',
                         body: `Teste concluído! Seus lembretes estão ativos para às ${this.notifTime}.`,
                         channelId: 'financas_lembretes',
+                        largeIcon: 'ic_notif_large',
                         schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
                     }
                 ]
@@ -140,6 +141,7 @@ window.FinancasModules['push'] = {
                     title: 'Finanças Alves ✅',
                     body: 'Teste em segundo plano funcionou! Os lembretes chegam com o app fechado.',
                     channelId: 'financas_lembretes',
+                    largeIcon: 'ic_notif_large',
                     schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true }
                 }]
             });
@@ -242,6 +244,7 @@ window.FinancasModules['push'] = {
                     title: 'Finanças Alves ✅',
                     body: `Notificações ativadas! Avisaremos sobre vencimentos todos os dias às ${this.notifTime}.`,
                     channelId: 'financas_lembretes',
+                    largeIcon: 'ic_notif_large',
                     schedule: { at: new Date(Date.now() + 2000), allowWhileIdle: true }
                 });
             }
@@ -254,6 +257,7 @@ window.FinancasModules['push'] = {
                     ? 'Abra o Finanças Alves para ver os vencimentos e as contas atrasadas.'
                     : 'Abra o Finanças Alves e confira se há contas pendentes.',
                 channelId: 'financas_lembretes',
+                largeIcon: 'ic_notif_large',
                 schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true }
             });
 
@@ -271,6 +275,7 @@ window.FinancasModules['push'] = {
                     title: `🔔 ${items.length} conta(s) vence(m) hoje (${this.formatCurrency(totalDay)})`,
                     body: items.length > 3 ? `${names} e mais ${items.length - 3}...` : names,
                     channelId: 'financas_lembretes',
+                    largeIcon: 'ic_notif_large',
                     schedule: buildSchedule(triggerAt)
                 });
             });
