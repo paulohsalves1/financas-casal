@@ -1,0 +1,56 @@
+name: Atualizar projeto por ZIP
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extrair ZIP e substituir arquivos
+        run: |
+          set -euo pipefail
+          shopt -s nullglob dotglob
+          zips=( *.zip )
+          if [ ${#zips[@]} -ne 1 ]; then
+            echo "::error::Deixe exatamente 1 arquivo .zip na raiz (encontrados: ${#zips[@]})."
+            exit 1
+          fi
+          tmp=$(mktemp -d)
+          unzip -q "${zips[0]}" -d "$tmp"
+
+          # Se o ZIP tiver uma pasta "embrulhando" o projeto, entra nela
+          src="$tmp"
+          itens=( "$tmp"/* )
+          if [ ${#itens[@]} -eq 1 ] && [ -d "${itens[0]}" ]; then
+            case "$(basename "${itens[0]}")" in
+              js|native-widgets|.github) ;;
+              *) src="${itens[0]}" ;;
+            esac
+          fi
+
+          # Workflows não podem ser alterados pelo token do Actions
+          rm -rf "$src/.git" "$src/.github/workflows"
+          cp -a "$src/." .
+          rm -f "${zips[0]}"
+
+      - name: Salvar no repositório e republicar o site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Nada mudou."; exit 0; }
+          git commit -m "Atualização por ZIP"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Não consegui pedir a republicação do Pages."
