@@ -99,6 +99,7 @@ window.FinancasModules['navegacao'] = {
                         this.filterCardId = '';
                         this.searchQuery = '';
                         this.selectedTxIds = [];
+                        this.selectionMode = false;
                     }
                 },
 

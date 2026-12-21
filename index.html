@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.62 - 17/12/2026 15:25
+Versão Atual: V3.63 - 21/12/2026 14:56
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -687,7 +687,7 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 <!-- Barra de Busca e Filtros -->
                 <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl p-3 space-y-2.5">
                     <div class="flex items-center gap-2">
-                        <button @click="toggleSelectAllVisible()" :class="isAllVisibleSelected ? 'bg-purple-600 text-white border-purple-500' : 'bg-[#121216] text-gray-300 border-[#2c2c35]'" class="px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition">
+                        <button @click="selectionMode || selectedTxIds.length ? cancelSelection() : (selectionMode = true)" :class="selectionMode || selectedTxIds.length ? 'bg-purple-600 text-white border-purple-500' : 'bg-[#121216] text-gray-300 border-[#2c2c35]'" class="px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition">
                             <i class="fa-solid fa-check-double"></i>
                             <span>Selecionar</span>
                         </button>
@@ -720,13 +720,15 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                 </div>
 
                 <!-- Barra de Ações em Lote -->
-                <div x-show="selectedTxIds.length > 0" x-cloak class="bg-purple-900/40 border border-purple-500/40 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div x-show="selectionMode || selectedTxIds.length > 0" x-cloak class="bg-purple-900/40 border border-purple-500/40 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-purple-200"><span x-text="selectedTxIds.length"></span> selecionado(s)</span>
-                    <div class="flex items-center gap-2">
-                        <button @click="bulkUpdateStatus('completed')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Efetivar</button>
-                        <button @click="bulkUpdateStatus('pending')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Pendente</button>
-                        <button @click="promptBulkDelete()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Excluir</button>
-                        <button @click="selectedTxIds = []" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a20] text-gray-300 text-xs">Cancelar</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button @click="toggleSelectAllVisible()" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a20] text-gray-300 text-xs" x-text="isAllVisibleSelected ? 'Desmarcar todos' : 'Marcar todos'"></button>
+                        <button @click="openBulkDateModal()" :disabled="!selectedTxIds.length" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold disabled:opacity-40">Alterar data</button>
+                        <button :disabled="!selectedTxIds.length" @click="bulkUpdateStatus('completed')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Efetivar</button>
+                        <button :disabled="!selectedTxIds.length" @click="bulkUpdateStatus('pending')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Pendente</button>
+                        <button :disabled="!selectedTxIds.length" @click="promptBulkDelete()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-semibold">Excluir</button>
+                        <button @click="cancelSelection()" class="px-2.5 py-1.5 rounded-lg bg-[#1a1a20] text-gray-300 text-xs">Cancelar</button>
                     </div>
                 </div>
 
@@ -740,7 +742,10 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                         <div class="bg-[#1a1a20] border border-[#2c2c35] rounded-2xl overflow-hidden">
                             <!-- Cabeçalho do Dia -->
                             <div class="px-4 py-2.5 bg-[#1e1e26] border-b border-[#2c2c35] flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-white" x-text="formatDateHeader(group.date)"></span>
+                                <label class="flex items-center gap-3">
+                                    <input x-show="selectionMode || selectedTxIds.length > 0" type="checkbox" :checked="isDaySelected(group)" @change="toggleDaySelection(group)" aria-label="Selecionar o dia" class="w-4 h-4 rounded accent-purple-600 shrink-0">
+                                    <span class="text-xs font-bold text-white" x-text="formatDateHeader(group.date)"></span>
+                                </label>
                                 <span class="text-[11px] font-medium" :class="group.dayNet >= 0 ? 'text-emerald-400' : 'text-red-400'">
                                     Movimento: <strong x-text="formatCurrency(group.dayNet)"></strong>
                                 </span>
@@ -751,8 +756,8 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                                 <template x-for="tx in group.items" :key="tx.id">
                                     <div class="px-3.5 py-3 hover:bg-[#22222a] transition flex items-center justify-between gap-3">
                                         <!-- Checkbox (se seleção ativa ou desktop) -->
-                                        <div class="flex items-center gap-3 min-w-0 flex-1" @click="openEditModal(tx)">
-                                            <input x-show="selectedTxIds.length > 0" type="checkbox" :checked="selectedTxIds.includes(tx.id)" @click.stop="toggleTxSelection(tx.id)" class="w-4 h-4 rounded accent-purple-600 shrink-0">
+                                        <div class="flex items-center gap-3 min-w-0 flex-1" @click="selectionMode || selectedTxIds.length ? toggleTxSelection(tx.id) : openEditModal(tx)">
+                                            <input x-show="selectionMode || selectedTxIds.length > 0" type="checkbox" :checked="selectedTxIds.includes(tx.id)" @click.stop="toggleTxSelection(tx.id)" class="w-4 h-4 rounded accent-purple-600 shrink-0">
 
                                             <!-- Ícone da Categoria -->
                                             <div class="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs shrink-0 shadow" :style="'background:' + getCategoryMeta(tx.category).color">
@@ -1987,6 +1992,23 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
                     <i class="fa-solid" :class="monthlyClosingModal.copied ? 'fa-check' : 'fa-copy'"></i>
                     <span x-text="monthlyClosingModal.copied ? 'Copiado!' : 'Copiar para WhatsApp'"></span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ALTERAR DATA EM LOTE ==================== -->
+    <div x-show="bulkDateModal.open" x-cloak class="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div @click.away="bulkDateModal.open = false" class="bg-[#1a1a20] border border-[#2c2c35] w-full max-w-sm rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-white">Alterar data</h3>
+            <p class="text-xs text-gray-400"><span x-text="bulkDateTargets.length"></span> lançamento(s) receberão a nova data.</p>
+            <p x-show="bulkDateSkipped" class="text-xs text-amber-400"><span x-text="bulkDateSkipped"></span> de cartão ficarão como estão.</p>
+            <input type="date" x-model="bulkDateModal.date" aria-label="Nova data" class="w-full bg-[#121216] border border-[#2c2c35] rounded-xl px-3 py-2 text-xs text-white">
+            <label class="flex items-center gap-2 text-xs text-gray-300">
+                <input type="checkbox" x-model="bulkDateModal.complete" class="accent-purple-600"> Marcar também como efetivado
+            </label>
+            <div class="flex justify-end gap-2">
+                <button @click="bulkDateModal.open = false" class="px-4 py-2 rounded-xl bg-[#252530] text-xs text-gray-300">Cancelar</button>
+                <button @click="applyBulkDate()" :disabled="!bulkDateModal.date || !bulkDateTargets.length" class="px-4 py-2 rounded-xl bg-purple-600 text-xs font-bold text-white disabled:opacity-40">Alterar data</button>
             </div>
         </div>
     </div>

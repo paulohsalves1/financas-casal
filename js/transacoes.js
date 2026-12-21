@@ -17,6 +17,11 @@ window.FinancasModules['transacoes'] = {
 
     selectedTxIds: [],
 
+    selectionMode: false,
+
+    // Alteração de data em lote (não altera lançamentos de cartão)
+    bulkDateModal: { open: false, date: '', complete: false },
+
     // Modais & Formulários
                 isModalOpen: false,
 
@@ -187,6 +192,46 @@ window.FinancasModules['transacoes'] = {
                     return visible.length > 0 && visible.every(t => this.selectedTxIds.includes(t.id));
                 },
 
+    isDaySelected(group) {
+                    return group.items.length > 0 && group.items.every(t => this.selectedTxIds.includes(t.id));
+                },
+
+    toggleDaySelection(group) {
+                    const ids = group.items.map(t => t.id);
+                    const rest = this.selectedTxIds.filter(id => !ids.includes(id));
+                    this.selectedTxIds = this.isDaySelected(group) ? rest : [...rest, ...ids];
+                },
+
+    cancelSelection() {
+                    this.selectedTxIds = [];
+                    this.selectionMode = false;
+                    this.bulkDateModal.open = false;
+                },
+
+    get bulkDateTargets() {
+                    return this.transactions.filter(t => this.selectedTxIds.includes(t.id) && !t.cardId);
+                },
+
+    get bulkDateSkipped() {
+                    return this.transactions.filter(t => this.selectedTxIds.includes(t.id) && t.cardId).length;
+                },
+
+    openBulkDateModal() {
+                    this.bulkDateModal = { open: true, date: this.formatLocalISO(new Date()), complete: false };
+                },
+
+    applyBulkDate() {
+                    const { date, complete } = this.bulkDateModal;
+                    const targets = this.bulkDateTargets;
+                    if (!date || targets.length === 0) return;
+                    targets.forEach(t => {
+                        t.date = date;
+                        if (complete) t.status = 'completed';
+                    });
+                    this.cancelSelection();
+                    this.saveAll();
+                },
+
     toggleSelectAllVisible() {
                     const visible = this.monthFilteredTransactions;
                     if (this.isAllVisibleSelected) {
@@ -208,7 +253,7 @@ window.FinancasModules['transacoes'] = {
                     this.transactions.forEach(t => {
                         if (this.selectedTxIds.includes(t.id)) t.status = status;
                     });
-                    this.selectedTxIds = [];
+                    this.cancelSelection();
                     this.saveAll();
                 },
 
@@ -614,7 +659,7 @@ window.FinancasModules['transacoes'] = {
     executeDelete(scope) {
                     if (this.deleteModal.isBulk) {
                         this.transactions = this.transactions.filter(t => !this.selectedTxIds.includes(t.id));
-                        this.selectedTxIds = [];
+                        this.cancelSelection();
                     } else if (this.deleteModal.targetTx) {
                         const target = this.deleteModal.targetTx;
                         this.transactions = this.transactions.filter(t => {
