@@ -1,5 +1,5 @@
 // REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html ou qualquer arquivo em js/, incremente a versão abaixo
-const CACHE_NAME = 'financas-alves-v3.65-modular';
+const CACHE_NAME = 'financas-alves-v3.66-modular';
 
 const CORE_ASSETS = [
   './',
@@ -33,7 +33,8 @@ const CORE_ASSETS = [
   './vendor/alpine-3.13.5.min.js',
   './vendor/firebase-app-compat-10.14.1.js',
   './vendor/firebase-messaging-compat-10.14.1.js',
-  './vendor/firebase-auth-compat-10.14.1.js'
+  './vendor/firebase-auth-compat-10.14.1.js',
+  './vendor/firebase-database-compat-10.14.1.js'
 ];
 
 // Suporte a Notificações Push em Segundo Plano (Firebase Cloud Messaging - Web/PWA)

@@ -219,6 +219,7 @@ window.FinancasModules['sync'] = {
         // Uma sincronização por vez; pedidos durante ela viram uma nova rodada
         if (this.isFlushingQueue) { this.syncAgain = true; return; }
         this.isFlushingQueue = true;
+        this.lastSyncCheck = Date.now();
 
         try {
             const baseUrl = String(this.firebaseUrl || '').replace(/\/+$/, '');
@@ -279,9 +280,32 @@ window.FinancasModules['sync'] = {
         }
     },
 
+    // --- ESCUTA EM TEMPO REAL ---
+    // O Firebase avisa quando a sala muda; quem grava e mescla continua sendo o syncNow()
+    listening: false,
+    lastSyncCheck: 0,
+
+    startListener() {
+        if (this.listening || !firebaseAuthToken || typeof firebase === 'undefined' || !firebase.database) return;
+        this.listening = true; // evita escutas duplicadas
+        firebase.database().ref(`rooms/${this.roomCode}`).on('value',
+            () => this.syncNow(),
+            () => { this.listening = false; } // escuta cancelada (ex.: saiu da conta)
+        );
+    },
+
     async initCloudSync() {
-        window.addEventListener('firebase-auth-ready', () => this.syncNow());
-        setInterval(() => this.syncNow(), 10000);
+        window.addEventListener('firebase-auth-ready', () => {
+            this.startListener();
+            this.syncNow();
+        });
+        // Reserva: a cada 60 s; a cada 10 s se a escuta caiu ou há alteração não enviada
+        setInterval(() => {
+            this.startListener();
+            const urgent = !this.listening || !this.cloudConnected || localStorage.getItem(this.SYNC_DIRTY_KEY);
+            if (urgent || Date.now() - this.lastSyncCheck >= 60000) this.syncNow();
+        }, 10000);
+        this.startListener();
         await this.syncNow();
     },
 
