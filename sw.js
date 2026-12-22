@@ -1,5 +1,5 @@
 // REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html ou qualquer arquivo em js/, incremente a versão abaixo
-const CACHE_NAME = 'financas-alves-v3.64-modular';
+const CACHE_NAME = 'financas-alves-v3.65-modular';
 
 const CORE_ASSETS = [
   './',

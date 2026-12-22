@@ -517,10 +517,11 @@ window.FinancasModules['transacoes'] = {
                             const nextDt = this.buildRecurrenceStepDate(y, m, d, 'monthly', step);
                             const nextISO = this.formatLocalISO(nextDt);
                             if (nextISO > horizonISO) break;
-                            if (!list.some(item => item.date === nextISO)) {
+                            const newId = `tx_${sid}_${nextISO}`;
+                            if (!list.some(item => item.date === nextISO) && !this.transactions.some(t => t.id === newId)) {
                                 this.transactions.push({
                                     ...last,
-                                    id: 'tx_' + Date.now() + '_' + sid + '_' + step,
+                                    id: newId,
                                     date: nextISO,
                                     status: 'pending'
                                 });

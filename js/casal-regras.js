@@ -38,7 +38,10 @@ window.FinancasModules['casal-regras'] = {
                 },
 
     getCategoryMeta(name) {
-                    return this.allCategoriesDetailed.find(c => c.name === name) || { name, color: '#8b5cf6', icon: 'fa-tag' };
+                    // Consulta só as listas de categorias (pequenas): é chamada várias vezes por linha da tela
+                    return this.customCategories.find(c => c.name === name)
+                        || this.defaultCategories.find(c => c.name === name)
+                        || { name, color: '#8b5cf6', icon: 'fa-tag' };
                 },
 
     // ==================== ETAPA 4: ACERTO DE CONTAS DO CASAL (PAULO × ISABELA) ====================
