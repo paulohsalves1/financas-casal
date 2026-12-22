@@ -1,5 +1,5 @@
 // REGRA DE ATUALIZAÇÃO: Sempre que alterar o index.html ou qualquer arquivo em js/, incremente a versão abaixo
-const CACHE_NAME = 'financas-alves-v3.63-modular';
+const CACHE_NAME = 'financas-alves-v3.64-modular';
 
 const CORE_ASSETS = [
   './',
@@ -21,21 +21,25 @@ const CORE_ASSETS = [
   './js/push.js',
   './js/utils-graficos.js',
   './js/main.js',
-  'https://cdn.tailwindcss.com',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
-  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
-  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
-  'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
-  'https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js',
-  'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js',
-  'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js'
+  './vendor/tailwind-3.4.17.css',
+  './vendor/fontawesome-6.5.1.min.css',
+  './vendor/webfonts/fa-solid-900.woff2',
+  './vendor/webfonts/fa-regular-400.woff2',
+  './vendor/webfonts/fa-brands-400.woff2',
+  './vendor/webfonts/fa-v4compatibility.woff2',
+  './vendor/chart-4.4.1.umd.min.js',
+  './vendor/xlsx-0.18.5.full.min.js',
+  './vendor/lz-string-1.5.0.min.js',
+  './vendor/alpine-3.13.5.min.js',
+  './vendor/firebase-app-compat-10.14.1.js',
+  './vendor/firebase-messaging-compat-10.14.1.js',
+  './vendor/firebase-auth-compat-10.14.1.js'
 ];
 
 // Suporte a Notificações Push em Segundo Plano (Firebase Cloud Messaging - Web/PWA)
 try {
-  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js');
-  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
+  importScripts('./vendor/firebase-app-compat-10.14.1.js');
+  importScripts('./vendor/firebase-messaging-compat-10.14.1.js');
 
   if (!firebase.apps.length) {
     firebase.initializeApp({

@@ -2,7 +2,7 @@
 <!--
 ================================================================================
 NOTA INVISÍVEL DE CONTROLE DE VERSÃO (INSTRUÇÃO PARA O ASSISTENTE / IA):
-Versão Atual: V3.63 - 21/12/2026 14:56
+Versão Atual: V3.64 - 22/12/2026 09:01
 REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
 1. Leia o número sequencial atual da versão acima (ex.: V3.37 -> próximo: V3.38).
 2. Incremente +1 no número sequencial (ex.: V3.37 -> V3.38, V3.52 -> V3.53).
@@ -26,18 +26,18 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
     <meta name="apple-mobile-web-app-title" content="Finanças Alves">
     <title>Controle Financeiro - Família Alves</title>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind CSS (gerado e guardado no projeto, sem depender de servidor externo) -->
+    <link rel="stylesheet" href="vendor/tailwind-3.4.17.css">
     <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome-6.5.1.min.css">
     <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="vendor/chart-4.4.1.umd.min.js"></script>
     <!-- SheetJS (Excel/CSV) -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="vendor/xlsx-0.18.5.full.min.js"></script>
     <!-- LZString -->
-    <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+    <script src="vendor/lz-string-1.5.0.min.js"></script>
     <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+    <script defer src="vendor/alpine-3.13.5.min.js"></script>
 
     <!-- Aplicar Escala Local (Zoom por Aparelho) antes da renderização para evitar piscar -->
     <script>
@@ -78,9 +78,9 @@ REGRA OBRIGATÓRIA EM TODA ALTERAÇÃO SOLICITADA PELO USUÁRIO:
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-app-compat-10.14.1.js"></script>
+<script src="vendor/firebase-messaging-compat-10.14.1.js"></script>
+<script src="vendor/firebase-auth-compat-10.14.1.js"></script>
 </head>
 <body class="min-h-screen flex flex-col md:flex-row bg-[#121216] text-gray-100 pb-20 md:pb-0" x-data="financeApp()" x-init="initApp()">
 
