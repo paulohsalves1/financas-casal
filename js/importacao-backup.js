@@ -60,7 +60,10 @@ window.FinancasModules['importacao-backup'] = {
                         savingsAccounts: this.savingsAccounts,
                         customCategories: this.customCategories,
                         globalBudgetLimit: this.globalBudgetLimit,
-                        categoryBudgets: this.categoryBudgets
+                        categoryBudgets: this.categoryBudgets,
+                        quickFavorites: this.quickFavorites,
+                        customCategoryRules: this.customCategoryRules,
+                        coupleSplitMode: this.coupleSplitMode
                     }, null, 2);
                     const blob = new Blob([dataStr], { type: 'application/json' });
                     const a = document.createElement('a');
@@ -80,7 +83,14 @@ window.FinancasModules['importacao-backup'] = {
                             if (Array.isArray(data.cards)) this.cards = data.cards;
                             if (Array.isArray(data.savingsAccounts)) this.savingsAccounts = data.savingsAccounts;
                             if (Array.isArray(data.customCategories)) this.customCategories = data.customCategories;
-                            if (data.globalBudgetLimit) this.globalBudgetLimit = data.globalBudgetLimit;
+                            if (data.globalBudgetLimit !== undefined) {
+                                this.globalBudgetLimit = Number(data.globalBudgetLimit) || 0;
+                                this.globalBudgetInput = this.globalBudgetLimit;
+                            }
+                            // Backups antigos não têm estes três: nesse caso, mantém o que já está no app
+                            if (Array.isArray(data.quickFavorites)) this.quickFavorites = data.quickFavorites;
+                            if (Array.isArray(data.customCategoryRules)) this.customCategoryRules = data.customCategoryRules;
+                            if (data.coupleSplitMode) this.coupleSplitMode = data.coupleSplitMode;
                             if (data.categoryBudgets) this.categoryBudgets = data.categoryBudgets;
                             this.saveAll();
                         } catch (err) {}
